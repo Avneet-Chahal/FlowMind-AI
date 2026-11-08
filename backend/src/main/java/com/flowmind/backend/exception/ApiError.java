@@ -13,3 +13,4 @@ public record ApiError(
         this(status, message, timestamp, null);
     }
 }
+

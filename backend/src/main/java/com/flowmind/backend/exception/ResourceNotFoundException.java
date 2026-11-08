@@ -9,3 +9,4 @@ public class ResourceNotFoundException extends RuntimeException {
         super(String.format("%s not found with %s: %s", resource, field, value));
     }
 }
+

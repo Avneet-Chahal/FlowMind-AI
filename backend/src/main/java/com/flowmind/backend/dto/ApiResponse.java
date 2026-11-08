@@ -20,3 +20,4 @@ public record ApiResponse<T>(
         return new ApiResponse<>(null, message, false, LocalDateTime.now());
     }
 }
+
