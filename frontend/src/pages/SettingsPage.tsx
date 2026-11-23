@@ -1,4 +1,4 @@
-import { useState, useMemo, type FormEvent } from 'react';
+import { useState, useMemo, useEffect, useCallback, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   User as UserIcon,
@@ -18,11 +18,20 @@ import {
   LogOut,
   Sparkles,
   ShieldAlert,
+  Loader2,
+  AlertCircle,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Button from '@/components/common/Button';
 import Input from '@/components/common/Input';
 import { useAuthStore } from '@/store/authStore';
+import {
+  fetchUsers,
+  updateUserRole,
+  deleteUser,
+  getAdminErrorMessage,
+} from '@/services/adminService';
 import type { User } from '@/types';
 
 type SettingsTab = 'profile' | 'security' | 'sessions' | 'preferences' | 'admin';
@@ -64,49 +73,6 @@ const INITIAL_SESSIONS: SessionItem[] = [
     location: 'San Jose, CA, US',
     lastActive: 'Yesterday at 18:42',
     isCurrent: false,
-  },
-];
-
-const INITIAL_USERS: User[] = [
-  {
-    id: 'usr_admin_01',
-    name: 'Admin User',
-    email: 'admin@flowmind.ai',
-    role: 'admin',
-    createdAt: '2026-09-12T10:00:00Z',
-    updatedAt: '2026-11-20T14:30:00Z',
-  },
-  {
-    id: 'usr_mem_02',
-    name: 'Sarah Connor',
-    email: 'sarah.c@company.com',
-    role: 'member',
-    createdAt: '2026-10-04T08:15:00Z',
-    updatedAt: '2026-11-22T09:10:00Z',
-  },
-  {
-    id: 'usr_mem_03',
-    name: 'David Miller',
-    email: 'd.miller@company.com',
-    role: 'member',
-    createdAt: '2026-10-18T16:45:00Z',
-    updatedAt: '2026-11-21T11:20:00Z',
-  },
-  {
-    id: 'usr_view_04',
-    name: 'Elena Rostova',
-    email: 'elena.r@audit-partner.org',
-    role: 'viewer',
-    createdAt: '2026-11-01T12:00:00Z',
-    updatedAt: '2026-11-15T18:00:00Z',
-  },
-  {
-    id: 'usr_mem_05',
-    name: 'Marcus Vance',
-    email: 'm.vance@ai-ops.io',
-    role: 'member',
-    createdAt: '2026-11-10T14:20:00Z',
-    updatedAt: '2026-11-23T16:00:00Z',
   },
 ];
 
@@ -190,15 +156,42 @@ export default function SettingsPage() {
   });
 
   // --- Admin User Management State ---
-  const [usersList, setUsersList] = useState<User[]>(INITIAL_USERS);
+  const [usersList, setUsersList] = useState<User[]>([]);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+  const [userError, setUserError] = useState<string | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'member' | 'viewer'>('all');
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
+  const [deletingUser, setDeletingUser] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [inviteForm, setInviteForm] = useState({
     name: '',
     email: '',
     role: 'member' as 'admin' | 'member' | 'viewer',
   });
+
+  const loadUsers = useCallback(async () => {
+    if (!isAdmin) return;
+    setIsLoadingUsers(true);
+    setUserError(null);
+    try {
+      const data = await fetchUsers();
+      setUsersList(data);
+    } catch (err) {
+      const message = getAdminErrorMessage(err, 'Failed to load workspace users.');
+      setUserError(message);
+      toast.error(message);
+    } finally {
+      setIsLoadingUsers(false);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (activeTab === 'admin' && isAdmin) {
+      void loadUsers();
+    }
+  }, [activeTab, isAdmin, loadUsers]);
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
@@ -209,22 +202,40 @@ export default function SettingsPage() {
     });
   }, [usersList, userSearch, roleFilter]);
 
-  function handleUpdateUserRole(userId: string, newRole: 'admin' | 'member' | 'viewer') {
-    setUsersList((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
-    );
-    toast.success('User role updated successfully.');
+  async function handleUpdateUserRole(userId: string, newRole: 'admin' | 'member' | 'viewer') {
+    setUpdatingUserId(userId);
+    try {
+      const updated = await updateUserRole(userId, newRole);
+      setUsersList((prev) => prev.map((u) => (u.id === userId ? updated : u)));
+      toast.success(`User role updated to ${newRole}.`);
+    } catch (err) {
+      const message = getAdminErrorMessage(err, 'Failed to update user role.');
+      toast.error(message);
+    } finally {
+      setUpdatingUserId(null);
+    }
   }
 
-  function handleDeleteUser(userId: string, userName: string) {
-    if (userId === user?.id) {
+  async function handleConfirmDeleteUser() {
+    if (!deletingUser) return;
+    if (deletingUser.id === user?.id) {
       toast.error('You cannot delete your own account.');
+      setDeletingUser(null);
       return;
     }
-    const confirmed = window.confirm(`Remove user "${userName}" from workspace?`);
-    if (!confirmed) return;
-    setUsersList((prev) => prev.filter((u) => u.id !== userId));
-    toast.success(`User "${userName}" removed.`);
+
+    setIsDeleting(true);
+    try {
+      await deleteUser(deletingUser.id);
+      setUsersList((prev) => prev.filter((u) => u.id !== deletingUser.id));
+      toast.success(`User "${deletingUser.name}" removed successfully.`);
+      setDeletingUser(null);
+    } catch (err) {
+      const message = getAdminErrorMessage(err, 'Failed to delete user.');
+      toast.error(message);
+    } finally {
+      setIsDeleting(false);
+    }
   }
 
   function handleInviteUser(e: FormEvent) {
@@ -670,9 +681,9 @@ export default function SettingsPage() {
                 </Button>
               </div>
 
-              {/* Filter Toolbar */}
-              <div className="rounded-2xl border border-border-default bg-bg-card p-4 flex flex-col sm:flex-row gap-3">
-                <div className="relative flex-1">
+              {/* Filter Toolbar & Actions */}
+              <div className="rounded-2xl border border-border-default bg-bg-card p-4 flex flex-col sm:flex-row items-center gap-3">
+                <div className="relative flex-1 w-full">
                   <Search
                     size={16}
                     className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fm-text-muted"
@@ -686,17 +697,53 @@ export default function SettingsPage() {
                   />
                 </div>
 
-                <select
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value as 'all' | 'admin' | 'member' | 'viewer')}
-                  className="rounded-xl border border-border-default bg-bg-input px-3.5 py-2 text-xs text-fm-text-primary outline-none focus:border-brand-emerald cursor-pointer"
-                >
-                  <option value="all">All Roles</option>
-                  <option value="admin">Admin</option>
-                  <option value="member">Member</option>
-                  <option value="viewer">Viewer</option>
-                </select>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <select
+                    value={roleFilter}
+                    onChange={(e) => setRoleFilter(e.target.value as 'all' | 'admin' | 'member' | 'viewer')}
+                    className="w-full sm:w-auto rounded-xl border border-border-default bg-bg-input px-3.5 py-2 text-xs text-fm-text-primary outline-none focus:border-brand-emerald cursor-pointer"
+                  >
+                    <option value="all">All Roles</option>
+                    <option value="admin">Admin</option>
+                    <option value="member">Member</option>
+                    <option value="viewer">Viewer</option>
+                  </select>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void loadUsers()}
+                    disabled={isLoadingUsers}
+                    title="Refresh user list"
+                    className="!px-2.5"
+                  >
+                    <RotateCcw size={14} className={isLoadingUsers ? 'animate-spin' : ''} />
+                  </Button>
+                </div>
               </div>
+
+              {/* Error Alert */}
+              {userError && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-status-error/30 bg-status-error/10 p-4"
+                >
+                  <div className="flex items-start gap-2.5 text-xs text-status-error">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                    <span>{userError}</span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void loadUsers()}
+                    disabled={isLoadingUsers}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              )}
 
               {/* Users Table */}
               <div className="rounded-2xl border border-border-default bg-bg-card overflow-hidden shadow-sm">
@@ -712,81 +759,181 @@ export default function SettingsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-default/50 text-xs">
-                      {filteredUsers.map((u) => {
-                        const userInitials = u.name
-                          .split(' ')
-                          .map((n) => n[0])
-                          .join('')
-                          .toUpperCase()
-                          .slice(0, 2);
+                      {isLoadingUsers ? (
+                        <tr>
+                          <td colSpan={5} className="py-12 text-center text-fm-text-muted">
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <Loader2 size={24} className="animate-spin text-brand-emerald" />
+                              <p className="text-xs">Loading workspace users…</p>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : filteredUsers.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-12 text-center text-fm-text-muted">
+                            <Users size={28} className="mx-auto text-fm-text-muted/60 mb-2" />
+                            <p className="text-sm font-semibold text-fm-text-primary">No users found</p>
+                            <p className="text-xs mt-1">
+                              {userSearch || roleFilter !== 'all'
+                                ? 'No members match the active search or role filters.'
+                                : 'No workspace members registered yet.'}
+                            </p>
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredUsers.map((u) => {
+                          const userInitials = u.name
+                            .split(' ')
+                            .map((n) => n[0])
+                            .join('')
+                            .toUpperCase()
+                            .slice(0, 2);
 
-                        return (
-                          <tr key={u.id} className="hover:bg-bg-elevated/35 transition-colors">
-                            <td className="px-5 py-3.5">
-                              <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded-full bg-brand-emerald/20 border border-brand-emerald/30 flex items-center justify-center font-bold text-brand-mint shrink-0">
-                                  {userInitials}
+                          const isCurrentAccount = u.id === user?.id;
+                          const isBeingUpdated = updatingUserId === u.id;
+
+                          return (
+                            <tr key={u.id} className="hover:bg-bg-elevated/35 transition-colors">
+                              <td className="px-5 py-3.5">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-8 h-8 rounded-full bg-brand-emerald/20 border border-brand-emerald/30 flex items-center justify-center font-bold text-brand-mint shrink-0">
+                                    {userInitials}
+                                  </div>
+                                  <div>
+                                    <div className="flex items-center gap-2">
+                                      <p className="font-semibold text-fm-text-primary">{u.name}</p>
+                                      {isCurrentAccount && (
+                                        <span className="rounded bg-brand-emerald/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-brand-mint">
+                                          You
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-fm-text-muted text-[11px] font-mono">{u.email}</p>
+                                  </div>
                                 </div>
-                                <div>
-                                  <p className="font-semibold text-fm-text-primary">{u.name}</p>
-                                  <p className="text-fm-text-muted text-[11px] font-mono">{u.email}</p>
+                              </td>
+
+                              <td className="px-4 py-3.5">
+                                <span
+                                  className={`inline-block px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold uppercase ${
+                                    u.role === 'admin'
+                                      ? 'bg-brand-emerald/20 text-brand-mint border border-brand-emerald/30'
+                                      : u.role === 'member'
+                                        ? 'bg-status-info/15 text-status-info border border-status-info/30'
+                                        : 'bg-bg-elevated text-fm-text-muted border border-border-default'
+                                  }`}
+                                >
+                                  {u.role}
+                                </span>
+                              </td>
+
+                              <td className="px-4 py-3.5 text-fm-text-muted font-mono text-[11px]">
+                                {new Date(u.createdAt).toLocaleDateString()}
+                              </td>
+
+                              <td className="px-4 py-3.5">
+                                <div className="flex items-center gap-2">
+                                  <select
+                                    value={u.role}
+                                    disabled={isBeingUpdated || (isCurrentAccount && u.role === 'admin')}
+                                    onChange={(e) =>
+                                      void handleUpdateUserRole(
+                                        u.id,
+                                        e.target.value as 'admin' | 'member' | 'viewer'
+                                      )
+                                    }
+                                    className="rounded-lg border border-border-default bg-bg-input px-2.5 py-1 text-xs text-fm-text-primary outline-none focus:border-brand-emerald cursor-pointer disabled:opacity-50"
+                                  >
+                                    <option value="admin">Admin</option>
+                                    <option value="member">Member</option>
+                                    <option value="viewer">Viewer</option>
+                                  </select>
+                                  {isBeingUpdated && (
+                                    <Loader2 size={13} className="animate-spin text-brand-emerald" />
+                                  )}
                                 </div>
-                              </div>
-                            </td>
+                              </td>
 
-                            <td className="px-4 py-3.5">
-                              <span
-                                className={`inline-block px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold uppercase ${
-                                  u.role === 'admin'
-                                    ? 'bg-brand-emerald/20 text-brand-mint border border-brand-emerald/30'
-                                    : u.role === 'member'
-                                      ? 'bg-status-info/15 text-status-info border border-status-info/30'
-                                      : 'bg-bg-elevated text-fm-text-muted border border-border-default'
-                                }`}
-                              >
-                                {u.role}
-                              </span>
-                            </td>
-
-                            <td className="px-4 py-3.5 text-fm-text-muted font-mono text-[11px]">
-                              {new Date(u.createdAt).toLocaleDateString()}
-                            </td>
-
-                            <td className="px-4 py-3.5">
-                              <select
-                                value={u.role}
-                                onChange={(e) =>
-                                  handleUpdateUserRole(
-                                    u.id,
-                                    e.target.value as 'admin' | 'member' | 'viewer'
-                                  )
-                                }
-                                className="rounded-lg border border-border-default bg-bg-input px-2.5 py-1 text-xs text-fm-text-primary outline-none focus:border-brand-emerald cursor-pointer"
-                              >
-                                <option value="admin">Admin</option>
-                                <option value="member">Member</option>
-                                <option value="viewer">Viewer</option>
-                              </select>
-                            </td>
-
-                            <td className="px-5 py-3.5 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteUser(u.id, u.name)}
-                                className="p-1.5 rounded-lg text-fm-text-muted hover:text-status-error hover:bg-status-error/15 transition-colors"
-                                title="Remove User"
-                              >
-                                <Trash2 size={15} />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                              <td className="px-5 py-3.5 text-right">
+                                <button
+                                  type="button"
+                                  disabled={isCurrentAccount}
+                                  onClick={() => setDeletingUser({ id: u.id, name: u.name })}
+                                  className={`p-1.5 rounded-lg transition-colors ${
+                                    isCurrentAccount
+                                      ? 'opacity-30 cursor-not-allowed text-fm-text-muted'
+                                      : 'text-fm-text-muted hover:text-status-error hover:bg-status-error/15 cursor-pointer'
+                                  }`}
+                                  title={isCurrentAccount ? 'Cannot delete current account' : 'Remove User'}
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
                     </tbody>
                   </table>
                 </div>
               </div>
             </section>
+          )}
+
+          {/* Delete User Confirmation Modal */}
+          {deletingUser && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget && !isDeleting) setDeletingUser(null);
+              }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="my-auto w-full max-w-md rounded-2xl border border-border-default bg-bg-card p-6 shadow-2xl space-y-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-status-error/15 text-status-error">
+                    <Trash2 size={20} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-fm-text-primary">
+                      Remove Workspace User
+                    </h3>
+                    <p className="text-xs text-fm-text-muted mt-0.5">
+                      This action will revoke all permissions immediately.
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-fm-text-secondary leading-relaxed bg-bg-elevated/40 p-3 rounded-xl border border-border-default">
+                  Are you sure you want to remove <span className="font-semibold text-fm-text-primary">{deletingUser.name}</span> from this workspace? They will lose access to all workflows, agents, and platform resources.
+                </p>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={isDeleting}
+                    onClick={() => setDeletingUser(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isDeleting}
+                    isLoading={isDeleting}
+                    onClick={() => void handleConfirmDeleteUser()}
+                    className="!bg-status-error hover:!bg-status-error/90 text-white"
+                  >
+                    Remove User
+                  </Button>
+                </div>
+              </div>
+            </div>
           )}
 
           {/* Invite User Modal */}
