@@ -18,6 +18,7 @@ import AgentsPage from '@/pages/AgentsPage';
 import KnowledgePage from '@/pages/KnowledgePage';
 import PlaygroundPage from '@/pages/PlaygroundPage';
 import WorkflowsPage from '@/pages/WorkflowsPage';
+import ExecutionsPage from '@/pages/ExecutionsPage';
 
 function AuthRedirect({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isInitialized } = useAuthStore();
@@ -65,7 +66,7 @@ export default function App() {
           <Route path="/knowledge" element={<KnowledgePage />} />
           <Route path="/playground" element={<PlaygroundPage />} />
           <Route path="/integrations" element={<ComingSoonPage />} />
-          <Route path="/executions" element={<ComingSoonPage />} />
+          <Route path="/executions" element={<ExecutionsPage />} />
           <Route path="/analytics" element={<ComingSoonPage />} />
           <Route path="/settings" element={<ComingSoonPage />} />
         </Route>
