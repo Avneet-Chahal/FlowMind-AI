@@ -33,3 +33,38 @@ export interface RunWorkflowPayload {
   triggerType: string;
   input: Record<string, unknown>;
 }
+
+export interface RawNodeResultDto {
+  id: string;
+  nodeId: string;
+  nodeType: string;
+  sequence: number;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  input: unknown;
+  output: unknown;
+  error: string | null;
+}
+
+export interface RawExecutionDto {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  status: string;
+  triggerType: string;
+  startedAt: string;
+  finishedAt: string | null;
+  input: unknown;
+  output: unknown;
+  error: string | null;
+  nodeResults: RawNodeResultDto[];
+}
+
+export interface ExecutionPageResponse {
+  content: WorkflowExecution[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+}

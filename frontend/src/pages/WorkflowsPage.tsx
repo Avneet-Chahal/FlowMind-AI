@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   CalendarClock,
   Eye,
@@ -33,11 +33,14 @@ import {
   type WorkflowPayload,
   type WorkflowStatus,
 } from '@/services/workflowService';
+import {
+  cancelExecution,
+  executeWorkflow,
+  getExecutionErrorMessage as getExecError,
+} from '@/services/executionService';
 import type { Workflow } from '@/types';
 import type {
   WorkflowExecution,
-  NodeExecutionResult,
-  RunWorkflowPayload,
 } from '@/types/execution';
 
 type DialogMode = 'create' | 'edit' | 'view';
@@ -252,7 +255,6 @@ export default function WorkflowsPage() {
   const [workflowToRun, setWorkflowToRun] = useState<Workflow | null>(null);
   const [activeExecution, setActiveExecution] = useState<WorkflowExecution | null>(null);
   const [recentExecutions, setRecentExecutions] = useState<Record<string, WorkflowExecution>>({});
-  const executionTimeoutRef = useRef<number | null>(null);
 
   const loadWorkflows = useCallback(async () => {
     setIsLoading(true);
@@ -269,15 +271,6 @@ export default function WorkflowsPage() {
   useEffect(() => {
     void loadWorkflows();
   }, [loadWorkflows]);
-
-  // Clean up timer on unmount
-  useEffect(() => {
-    return () => {
-      if (executionTimeoutRef.current !== null) {
-        clearTimeout(executionTimeoutRef.current);
-      }
-    };
-  }, []);
 
   const filteredWorkflows = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -406,258 +399,41 @@ export default function WorkflowsPage() {
     setWorkflowToRun(workflow);
   }
 
-  function handleStartExecution(payload: RunWorkflowPayload) {
-    if (!workflowToRun) return;
-    const workflow = workflowToRun;
-    setWorkflowToRun(null);
 
-    const execId = `exec_${Date.now().toString(36).slice(-6)}`;
-    const startTime = new Date();
-
-    const initialNodes: NodeExecutionResult[] = [
-      {
-        id: `node-1-${Date.now()}`,
-        nodeId: 'input-validator',
-        nodeType: 'trigger',
-        sequence: 1,
-        status: 'COMPLETED',
-        startedAt: startTime.toISOString(),
-        finishedAt: new Date(startTime.getTime() + 85).toISOString(),
-        durationMs: 85,
-        input: payload.input,
-        output: {
-          schemaValidation: 'PASSED',
-          timestamp: startTime.toISOString(),
-          parametersProcessed: Object.keys(payload.input).length,
-        },
-      },
-      {
-        id: `node-2-${Date.now()}`,
-        nodeId: 'knowledge-retrieval',
-        nodeType: 'retrieval',
-        sequence: 2,
-        status: 'RUNNING',
-        startedAt: new Date(startTime.getTime() + 90).toISOString(),
-        finishedAt: null,
-        input: {
-          query: typeof payload.input.event === 'string' ? payload.input.event : 'context_query',
-          topK: 5,
-          accountScope: 'current_user',
-        },
-        output: null,
-      },
-      {
-        id: `node-3-${Date.now()}`,
-        nodeId: 'gemini-agent-reasoning',
-        nodeType: 'llm',
-        sequence: 3,
-        status: 'PENDING',
-        startedAt: new Date(startTime.getTime() + 200).toISOString(),
-        finishedAt: null,
-        input: {
-          model: 'gemini-1.5-pro',
-          temperature: 0.2,
-          instruction: 'Evaluate business logic parameters and format result',
-        },
-        output: null,
-      },
-      {
-        id: `node-4-${Date.now()}`,
-        nodeId: 'action-dispatcher',
-        nodeType: 'action',
-        sequence: 4,
-        status: 'PENDING',
-        startedAt: new Date(startTime.getTime() + 300).toISOString(),
-        finishedAt: null,
-        input: {
-          destination: 'webhook-subscriber',
-          protocol: 'event-stream',
-        },
-        output: null,
-      },
-    ];
-
-    const execution: WorkflowExecution = {
-      id: execId,
-      workflowId: workflow.id,
-      workflowName: workflow.name,
-      status: 'RUNNING',
-      triggerType: payload.triggerType,
-      startedAt: startTime.toISOString(),
-      finishedAt: null,
-      input: payload.input,
-      output: null,
-      nodeResults: initialNodes,
-    };
-
-    setActiveExecution(execution);
-    setRecentExecutions((prev) => ({ ...prev, [workflow.id]: execution }));
-    toast.success(`Workflow "${workflow.name}" started.`);
-
-    // Simulate Step 2 Completion & Step 3 Running
-    executionTimeoutRef.current = window.setTimeout(() => {
-      setActiveExecution((prev) => {
-        if (!prev || prev.status !== 'RUNNING') return prev;
-        const updatedNodes = prev.nodeResults.map((n) => {
-          if (n.sequence === 2) {
-            return {
-              ...n,
-              status: 'COMPLETED' as const,
-              finishedAt: new Date().toISOString(),
-              durationMs: 340,
-              output: {
-                chunksMatched: 3,
-                topSimilarityScore: 0.962,
-                documents: ['policy_handbook.pdf', 'system_architecture.txt'],
-              },
-            };
-          }
-          if (n.sequence === 3) {
-            return {
-              ...n,
-              status: 'RUNNING' as const,
-              startedAt: new Date().toISOString(),
-            };
-          }
-          return n;
-        });
-        const updated = { ...prev, nodeResults: updatedNodes };
-        setRecentExecutions((p) => ({ ...p, [workflow.id]: updated }));
-        return updated;
-      });
-
-      // Simulate Step 3 Completion & Step 4 Running
-      executionTimeoutRef.current = window.setTimeout(() => {
-        setActiveExecution((prev) => {
-          if (!prev || prev.status !== 'RUNNING') return prev;
-          const updatedNodes = prev.nodeResults.map((n) => {
-            if (n.sequence === 3) {
-              return {
-                ...n,
-                status: 'COMPLETED' as const,
-                finishedAt: new Date().toISOString(),
-                durationMs: 780,
-                output: {
-                  synthesis: 'Execution conditions validated. Routing criteria met.',
-                  confidence: 0.985,
-                  tokensUsed: 412,
-                },
-              };
-            }
-            if (n.sequence === 4) {
-              return {
-                ...n,
-                status: 'RUNNING' as const,
-                startedAt: new Date().toISOString(),
-              };
-            }
-            return n;
-          });
-          const updated = { ...prev, nodeResults: updatedNodes };
-          setRecentExecutions((p) => ({ ...p, [workflow.id]: updated }));
-          return updated;
-        });
-
-        // Simulate Step 4 Completion and Full Workflow Completion
-        executionTimeoutRef.current = window.setTimeout(() => {
-          setActiveExecution((prev) => {
-            if (!prev || prev.status !== 'RUNNING') return prev;
-            const finish = new Date();
-            const totalDuration = finish.getTime() - new Date(prev.startedAt).getTime();
-            const finalNodes = prev.nodeResults.map((n) => {
-              if (n.sequence === 4) {
-                return {
-                  ...n,
-                  status: 'COMPLETED' as const,
-                  finishedAt: finish.toISOString(),
-                  durationMs: 145,
-                  output: {
-                    dispatched: true,
-                    receiptId: `rcpt_${finish.getTime()}`,
-                    status: 'DELIVERED',
-                  },
-                };
-              }
-              return n;
-            });
-
-            const completedExecution: WorkflowExecution = {
-              ...prev,
-              status: 'COMPLETED',
-              finishedAt: finish.toISOString(),
-              durationMs: totalDuration,
-              output: {
-                workflowStatus: 'SUCCESS',
-                processedAt: finish.toISOString(),
-                nodePipelineCompleted: 4,
-                finalResult: 'Workflow execution cycle finished cleanly without warnings.',
-              },
-              nodeResults: finalNodes,
-            };
-            setRecentExecutions((p) => ({ ...p, [workflow.id]: completedExecution }));
-            toast.success(`Workflow "${workflow.name}" completed successfully.`);
-            return completedExecution;
-          });
-        }, 1200);
-      }, 1400);
-    }, 1200);
-  }
-
-  function handleCancelExecution() {
+  async function handleCancelExecution() {
     if (!activeExecution || activeExecution.status !== 'RUNNING') return;
-    if (executionTimeoutRef.current !== null) {
-      clearTimeout(executionTimeoutRef.current);
-      executionTimeoutRef.current = null;
+    try {
+      const updated = await cancelExecution(activeExecution.id);
+      setActiveExecution(updated);
+      setRecentExecutions((prev) => ({
+        ...prev,
+        [activeExecution.workflowId]: updated,
+      }));
+      toast.success('Workflow execution cancelled.');
+      void loadWorkflows();
+    } catch (error) {
+      toast.error(getExecError(error, 'Could not cancel execution.'));
     }
-
-    const cancelledTime = new Date();
-    const duration = cancelledTime.getTime() - new Date(activeExecution.startedAt).getTime();
-
-    const cancelledNodes = activeExecution.nodeResults.map((n) => {
-      if (n.status === 'RUNNING') {
-        return {
-          ...n,
-          status: 'CANCELLED' as const,
-          finishedAt: cancelledTime.toISOString(),
-          error: 'Execution cancelled by user while in progress.',
-        };
-      }
-      if (n.status === 'PENDING') {
-        return {
-          ...n,
-          status: 'CANCELLED' as const,
-          finishedAt: cancelledTime.toISOString(),
-          error: 'Skipped due to pipeline cancellation.',
-        };
-      }
-      return n;
-    });
-
-    const cancelledExecution: WorkflowExecution = {
-      ...activeExecution,
-      status: 'CANCELLED',
-      finishedAt: cancelledTime.toISOString(),
-      durationMs: duration,
-      error: 'Workflow execution cancelled by user request.',
-      nodeResults: cancelledNodes,
-    };
-
-    setActiveExecution(cancelledExecution);
-    setRecentExecutions((prev) => ({
-      ...prev,
-      [activeExecution.workflowId]: cancelledExecution,
-    }));
-    toast.error('Workflow execution cancelled.');
   }
 
-  function handleRerunExecution() {
+  async function handleRerunExecution() {
     if (!activeExecution) return;
-    const targetWorkflow = workflows.find((w) => w.id === activeExecution.workflowId);
-    if (!targetWorkflow) return;
-    handleStartExecution({
-      triggerType: activeExecution.triggerType,
-      input: activeExecution.input,
-    });
+    try {
+      const execution = await executeWorkflow(
+        activeExecution.workflowId,
+        activeExecution.input,
+        activeExecution.triggerType,
+      );
+      setActiveExecution(execution);
+      setRecentExecutions((prev) => ({
+        ...prev,
+        [execution.workflowId]: execution,
+      }));
+      toast.success('Workflow re-run completed.');
+      void loadWorkflows();
+    } catch (err) {
+      toast.error(getExecError(err, 'Failed to re-run workflow.'));
+    }
   }
 
   return (
@@ -1004,7 +780,11 @@ export default function WorkflowsPage() {
         <RunWorkflowModal
           workflow={workflowToRun}
           onClose={() => setWorkflowToRun(null)}
-          onRun={handleStartExecution}
+          onExecutionCompleted={(execution) => {
+            setActiveExecution(execution);
+            setRecentExecutions((p) => ({ ...p, [execution.workflowId]: execution }));
+            void loadWorkflows();
+          }}
         />
       )}
 

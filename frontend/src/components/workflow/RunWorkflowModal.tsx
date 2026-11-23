@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { X, Play, AlertCircle, Code, Sparkles } from 'lucide-react';
+import toast from 'react-hot-toast';
 import Button from '@/components/common/Button';
 import type { Workflow } from '@/types';
-import type { RunWorkflowPayload } from '@/types/execution';
+import type { RunWorkflowPayload, WorkflowExecution } from '@/types/execution';
+import { executeWorkflow, getExecutionErrorMessage } from '@/services/executionService';
 
 interface RunWorkflowModalProps {
   workflow: Workflow;
   onClose: () => void;
-  onRun: (payload: RunWorkflowPayload) => void;
+  onRun?: (payload: RunWorkflowPayload) => void;
+  onExecutionCompleted?: (execution: WorkflowExecution) => void;
 }
 
 const defaultPayloads: Record<string, object> = {
@@ -37,7 +40,12 @@ const defaultPayloads: Record<string, object> = {
   },
 };
 
-export default function RunWorkflowModal({ workflow, onClose, onRun }: RunWorkflowModalProps) {
+export default function RunWorkflowModal({
+  workflow,
+  onClose,
+  onRun,
+  onExecutionCompleted,
+}: RunWorkflowModalProps) {
   const [triggerType, setTriggerType] = useState<string>(workflow.triggerType || 'manual');
   const [jsonText, setJsonText] = useState<string>(() => {
     const template = defaultPayloads[triggerType] || defaultPayloads.manual;
@@ -63,7 +71,7 @@ export default function RunWorkflowModal({ workflow, onClose, onRun }: RunWorkfl
     }
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setJsonError('');
     let parsedInput: Record<string, unknown> = {};
@@ -75,10 +83,26 @@ export default function RunWorkflowModal({ workflow, onClose, onRun }: RunWorkfl
     }
 
     setIsSubmitting(true);
-    onRun({
-      triggerType,
-      input: parsedInput,
-    });
+    try {
+      const execution = await executeWorkflow(workflow.id, parsedInput, triggerType);
+      toast.success(`Workflow "${workflow.name}" completed successfully.`);
+      if (onExecutionCompleted) {
+        onExecutionCompleted(execution);
+      }
+      if (onRun) {
+        onRun({
+          triggerType,
+          input: parsedInput,
+        });
+      }
+      onClose();
+    } catch (err) {
+      const errMsg = getExecutionErrorMessage(err, 'Failed to execute workflow.');
+      setJsonError(errMsg);
+      toast.error(errMsg);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
