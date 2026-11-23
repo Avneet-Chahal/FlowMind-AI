@@ -13,7 +13,7 @@ import AppLayout from '@/components/layout/AppLayout';
 
 // Pages
 import DashboardPage from '@/pages/DashboardPage';
-import ComingSoonPage from '@/pages/ComingSoonPage';
+import IntegrationsPage from '@/pages/IntegrationsPage';
 import AgentsPage from '@/pages/AgentsPage';
 import KnowledgePage from '@/pages/KnowledgePage';
 import PlaygroundPage from '@/pages/PlaygroundPage';
@@ -68,7 +68,7 @@ export default function App() {
           <Route path="/workflows" element={<WorkflowsPage />} />
           <Route path="/knowledge" element={<KnowledgePage />} />
           <Route path="/playground" element={<PlaygroundPage />} />
-          <Route path="/integrations" element={<ComingSoonPage />} />
+          <Route path="/integrations" element={<IntegrationsPage />} />
           <Route path="/executions" element={<ExecutionsPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/monitoring" element={<MonitoringPage />} />

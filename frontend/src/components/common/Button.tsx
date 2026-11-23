@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   fullWidth?: boolean;
@@ -45,6 +45,11 @@ export default function Button({
       bg-transparent
       text-fm-text-secondary
       hover:text-fm-text-primary hover:bg-bg-elevated/50
+    `,
+    danger: `
+      bg-status-error/15 border border-status-error/30
+      text-status-error
+      hover:bg-status-error/25 hover:border-status-error/50
     `,
   };
 
