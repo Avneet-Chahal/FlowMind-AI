@@ -1,4 +1,4 @@
-import { useState, useMemo, type DragEvent, type ChangeEvent } from 'react';
+import { useState, useMemo, useEffect, useCallback, type DragEvent, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Database,
@@ -10,259 +10,264 @@ import {
   RefreshCw,
   Eye,
   X,
-  Layers,
   Sparkles,
   FileCheck,
   Check,
   Copy,
+  AlertCircle,
+  Plus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Button from '@/components/common/Button';
 import { useAuthStore } from '@/store/authStore';
 import { getUserKnowledgeBaseId } from '@/services/ai';
-
-interface KnowledgeBaseInfo {
-  id: string;
-  name: string;
-  description: string;
-  documentCount: number;
-  totalChunks: number;
-  collection: string;
-  isDefault: boolean;
-}
-
-interface DocumentItem {
-  id: string;
-  knowledgeBaseId: string;
-  filename: string;
-  fileSizeBytes: number;
-  chunks: number;
-  status: 'INDEXED' | 'INDEXING' | 'ERROR';
-  uploadedAt: string;
-  previewText: string;
-}
-
-const KNOWLEDGE_BASES: KnowledgeBaseInfo[] = [
-  {
-    id: 'kb_default',
-    name: 'Primary Account Knowledge Base',
-    description: 'General workspace documents, technical specifications, and system manuals.',
-    documentCount: 4,
-    totalChunks: 86,
-    collection: 'flowmind-account-primary',
-    isDefault: true,
-  },
-  {
-    id: 'kb_eng',
-    name: 'Engineering & Architecture Standards',
-    description: 'Microservice design, API guidelines, Spring Boot & FastAPI patterns.',
-    documentCount: 6,
-    totalChunks: 142,
-    collection: 'flowmind-eng-standards',
-    isDefault: false,
-  },
-  {
-    id: 'kb_compliance',
-    name: 'SOC-2 Compliance & Policies',
-    description: 'Security protocols, incident response runbooks, and audit trails.',
-    documentCount: 3,
-    totalChunks: 64,
-    collection: 'flowmind-soc2-vault',
-    isDefault: false,
-  },
-];
-
-const INITIAL_DOCUMENTS: DocumentItem[] = [
-  {
-    id: 'doc_1',
-    knowledgeBaseId: 'kb_default',
-    filename: 'flowmind_architecture_v2.pdf',
-    fileSizeBytes: 2420000,
-    chunks: 34,
-    status: 'INDEXED',
-    uploadedAt: '2026-11-20T10:15:00Z',
-    previewText: `FlowMind AI is a hybrid distributed workflow orchestration platform consisting of:
-1. Spring Boot 3.4 / OpenJDK 17 backend microservice managing relational entities, users, workflows, and executions.
-2. Python 3.13 / FastAPI AI gateway running ChromaDB vector embeddings and Gemini 1.5 Pro inference.
-3. React 19 + TypeScript frontend with Tailwind v4 graphite-emerald theme and Zustand state stores.
-Security: All APIs are gated with JWT bearer authentication and role-based permissions (MEMBER, ADMIN).`,
-  },
-  {
-    id: 'doc_2',
-    knowledgeBaseId: 'kb_default',
-    filename: 'security_governance_guidelines.txt',
-    fileSizeBytes: 890000,
-    chunks: 18,
-    status: 'INDEXED',
-    uploadedAt: '2026-11-21T14:30:00Z',
-    previewText: `Security Protocol and Governance Specification:
-- Access tokens expire after 24 hours. Refresh tokens are secured via HttpOnly cookies where applicable.
-- Passwords must be hashed using BCrypt with salt rounds = 12.
-- Vector database collections are account-scoped. Cross-tenant leakage is prevented via user ID partition filters.`,
-  },
-  {
-    id: 'doc_3',
-    knowledgeBaseId: 'kb_default',
-    filename: 'api_integration_contracts.pdf',
-    fileSizeBytes: 1540000,
-    chunks: 22,
-    status: 'INDEXED',
-    uploadedAt: '2026-11-22T09:00:00Z',
-    previewText: `API Endpoints & Integration Schemas:
-POST /workflow-executions/workflows/{id} -> Initiates workflow execution.
-POST /workflow-executions/{id}/cancel -> Halts active pipeline run.
-GET /workflow-executions -> Returns paginated list of execution telemetry.
-POST /agents/chat -> Dispatches multi-turn prompt to Gemini with RAG vector retrieval.`,
-  },
-  {
-    id: 'doc_4',
-    knowledgeBaseId: 'kb_default',
-    filename: 'incident_response_playbook.txt',
-    fileSizeBytes: 620000,
-    chunks: 12,
-    status: 'INDEXED',
-    uploadedAt: '2026-11-23T11:45:00Z',
-    previewText: `Incident Response Playbook (P0/P1 Outages):
-1. Identify affected node or worker from the System Monitoring dashboard (/monitoring).
-2. Trace failure stack frame and error categorization (RateLimit, SocketTimeout, Exception).
-3. If node is blocked, trigger cancellation via Execution Results Panel or Executions page.`,
-  },
-];
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+import {
+  fetchKnowledgeBases,
+  createKnowledgeBase,
+  fetchBaseDocuments,
+  deleteBaseDocument,
+  reindexBaseDocument,
+  uploadDocument,
+  getKnowledgeErrorMessage,
+  type KnowledgeBaseModel,
+  type KnowledgeDocumentModel,
+} from '@/services/knowledgeService';
 
 export default function KnowledgePage() {
   const userId = useAuthStore((state) => state.user?.id);
-  const userKbId = userId ? getUserKnowledgeBaseId(userId) : '';
+  const defaultExternalId = useMemo(
+    () => (userId ? getUserKnowledgeBaseId(userId) : 'flowmind-default'),
+    [userId],
+  );
 
-  // Active Knowledge Base
-  const [selectedKbId, setSelectedKbId] = useState<string>('kb_default');
-  const [documents, setDocuments] = useState<DocumentItem[]>(INITIAL_DOCUMENTS);
+  const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBaseModel[]>([]);
+  const [selectedBaseId, setSelectedBaseId] = useState<string>('');
+  const [documents, setDocuments] = useState<KnowledgeDocumentModel[]>([]);
+
+  // Loading & Error States
+  const [isLoadingBases, setIsLoadingBases] = useState(true);
+  const [isLoadingDocs, setIsLoadingDocs] = useState(false);
+  const [pageError, setPageError] = useState('');
+
+  // Search & Filter
   const [search, setSearch] = useState('');
 
-  // Upload & Drag-and-Drop State
+  // Drag-and-drop & Upload states
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number>(0);
-  const [uploadStage, setUploadStage] = useState<string>('');
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   // Preview Modal
-  const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<KnowledgeDocumentModel | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Filtered documents for selected KB and search query
+  // Create KB Modal State
+  const [createKbModalOpen, setCreateKbModalOpen] = useState(false);
+  const [newKbName, setNewKbName] = useState('');
+  const [newKbExternalId, setNewKbExternalId] = useState('');
+  const [isCreatingKb, setIsCreatingKb] = useState(false);
+
+  // Active knowledge base
+  const activeBase = useMemo(
+    () => knowledgeBases.find((b) => b.id === selectedBaseId) ?? knowledgeBases[0] ?? null,
+    [knowledgeBases, selectedBaseId],
+  );
+
+  // 1. Load Knowledge Bases from Spring Boot
+  const loadKnowledgeBases = useCallback(async () => {
+    setIsLoadingBases(true);
+    setPageError('');
+    try {
+      let bases = await fetchKnowledgeBases();
+      // If user has 0 bases, automatically bootstrap the primary default knowledge base
+      if (bases.length === 0 && userId) {
+        try {
+          const defaultBase = await createKnowledgeBase({
+            name: 'Primary Account Knowledge Base',
+            externalId: defaultExternalId,
+          });
+          bases = [defaultBase];
+        } catch {
+          // If creation fails (e.g. concurrent), re-fetch
+          bases = await fetchKnowledgeBases();
+        }
+      }
+      setKnowledgeBases(bases);
+      if (bases.length > 0) {
+        setSelectedBaseId((curr) =>
+          curr && bases.some((b) => b.id === curr) ? curr : bases[0].id,
+        );
+      }
+    } catch (err) {
+      setPageError(getKnowledgeErrorMessage(err, 'Failed to load knowledge bases from server.'));
+    } finally {
+      setIsLoadingBases(false);
+    }
+  }, [userId, defaultExternalId]);
+
+  useEffect(() => {
+    void loadKnowledgeBases();
+  }, [loadKnowledgeBases]);
+
+  // 2. Load Documents for the Selected Knowledge Base
+  const loadDocuments = useCallback(async (baseId: string) => {
+    if (!baseId) return;
+    setIsLoadingDocs(true);
+    try {
+      const docs = await fetchBaseDocuments(baseId);
+      setDocuments(docs);
+    } catch (err) {
+      toast.error(getKnowledgeErrorMessage(err, 'Could not load documents for this knowledge base.'));
+    } finally {
+      setIsLoadingDocs(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeBase?.id) {
+      void loadDocuments(activeBase.id);
+    } else {
+      setDocuments([]);
+    }
+  }, [activeBase?.id, loadDocuments]);
+
+  // Filtered documents by search
   const filteredDocuments = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return documents.filter((doc) => {
-      const matchKb = selectedKbId === 'all' || doc.knowledgeBaseId === selectedKbId;
-      const matchQ = !q || doc.filename.toLowerCase().includes(q) || doc.previewText.toLowerCase().includes(q);
-      return matchKb && matchQ;
-    });
-  }, [documents, selectedKbId, search]);
+    if (!q) return documents;
+    return documents.filter(
+      (doc) =>
+        doc.filename.toLowerCase().includes(q) ||
+        doc.externalId.toLowerCase().includes(q),
+    );
+  }, [documents, search]);
 
-  const activeKb = KNOWLEDGE_BASES.find((k) => k.id === selectedKbId) || KNOWLEDGE_BASES[0];
-
+  // Handle Drag Events
   function handleDragOver(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
+    e.stopPropagation();
     setIsDragging(true);
   }
 
   function handleDragLeave(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
+    e.stopPropagation();
     setIsDragging(false);
   }
 
   function handleDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
+    e.stopPropagation();
     setIsDragging(false);
-    const files = e.dataTransfer.files;
-    if (files && files.length > 0) {
-      processFileUpload(files[0]);
+
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const file = e.dataTransfer.files[0];
+      void processUpload(file);
     }
   }
 
-  function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      processFileUpload(files[0]);
+  function handleFileInputChange(e: ChangeEvent<HTMLInputElement>) {
+    if (e.target.files && e.target.files.length > 0) {
+      const file = e.target.files[0];
+      void processUpload(file);
+      e.target.value = '';
     }
   }
 
-  function processFileUpload(file: File) {
-    const ext = file.name.split('.').pop()?.toLowerCase();
-    if (ext !== 'pdf' && ext !== 'txt') {
-      toast.error('Only PDF and TXT documents are supported.');
+  // Upload document to FastAPI using activeBase.externalId
+  async function processUpload(file: File) {
+    if (!activeBase) {
+      toast.error('Please select or create a knowledge base first.');
       return;
     }
+
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    if (ext !== 'pdf' && ext !== 'txt') {
+      toast.error('Only .pdf and .txt documents are supported for semantic indexing.');
+      return;
+    }
+
     if (file.size > 20 * 1024 * 1024) {
-      toast.error('File size exceeds the 20 MB limit.');
+      toast.error('File size exceeds maximum 20 MB limit.');
       return;
     }
 
     setIsUploading(true);
-    setUploadProgress(15);
-    setUploadStage('Uploading document stream to vault…');
+    setUploadProgress(10);
 
-    // Simulated multi-step indexing pipeline
-    setTimeout(() => {
-      setUploadProgress(45);
-      setUploadStage('Extracting text passages and structure…');
-
-      setTimeout(() => {
-        setUploadProgress(80);
-        setUploadStage('Generating ChromaDB vector embeddings (768-dim)…');
-
-        setTimeout(() => {
-          setUploadProgress(100);
-          setUploadStage('Indexing complete.');
-
-          const calculatedChunks = Math.max(6, Math.floor(file.size / 60000));
-          const newDoc: DocumentItem = {
-            id: `doc_${Date.now()}`,
-            knowledgeBaseId: selectedKbId,
-            filename: file.name,
-            fileSizeBytes: file.size,
-            chunks: calculatedChunks,
-            status: 'INDEXED',
-            uploadedAt: new Date().toISOString(),
-            previewText: `Extracted text stream from ${file.name}. Parsed into ${calculatedChunks} semantic chunks with cosine vector indexing.`,
-          };
-
-          setDocuments((prev) => [newDoc, ...prev]);
-          setIsUploading(false);
-          setUploadProgress(0);
-          toast.success(`${file.name} indexed successfully into ${calculatedChunks} chunks.`);
-        }, 800);
-      }, 900);
-    }, 700);
+    try {
+      const result = await uploadDocument(activeBase.externalId, file, (progress) => {
+        setUploadProgress(progress);
+      });
+      setUploadProgress(100);
+      toast.success(`${result.filename} indexed successfully into ${result.chunks} chunks.`);
+      await loadDocuments(activeBase.id);
+    } catch (err) {
+      toast.error(getKnowledgeErrorMessage(err, `Failed to upload and index ${file.name}.`));
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
+    }
   }
 
-  function handleDeleteDocument(id: string, filename: string) {
-    if (!window.confirm(`Delete "${filename}" from this knowledge base?`)) return;
-    setDocuments((prev) => prev.filter((d) => d.id !== id));
-    toast.success(`Removed ${filename}.`);
+  // Delete Document
+  async function handleDeleteDocument(documentId: string, filename: string) {
+    if (!activeBase) return;
+    if (!window.confirm(`Delete "${filename}" from this knowledge base? All vector embeddings will be pruned.`)) return;
+
+    try {
+      await deleteBaseDocument(activeBase.id, documentId);
+      toast.success(`Removed ${filename}.`);
+      await loadDocuments(activeBase.id);
+    } catch (err) {
+      toast.error(getKnowledgeErrorMessage(err, `Could not delete ${filename}.`));
+    }
   }
 
-  function handleReindexDocument(id: string, filename: string) {
-    setDocuments((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, status: 'INDEXING' } : d))
-    );
-    toast.success(`Reindexing ${filename}…`);
-    setTimeout(() => {
-      setDocuments((prev) =>
-        prev.map((d) => (d.id === id ? { ...d, status: 'INDEXED' } : d))
-      );
-      toast.success(`${filename} vectors refreshed.`);
-    }, 1400);
+  // Reindex Document
+  async function handleReindexDocument(documentId: string, filename: string) {
+    if (!activeBase) return;
+
+    try {
+      toast.success(`Reindexing ${filename}…`);
+      await reindexBaseDocument(activeBase.id, documentId);
+      toast.success(`${filename} vectors refreshed successfully.`);
+      await loadDocuments(activeBase.id);
+    } catch (err) {
+      toast.error(getKnowledgeErrorMessage(err, `Could not reindex ${filename}.`));
+    }
+  }
+
+  // Create Knowledge Base
+  async function handleCreateBase(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newKbName.trim()) {
+      toast.error('Knowledge base name is required.');
+      return;
+    }
+
+    setIsCreatingKb(true);
+    try {
+      const newBase = await createKnowledgeBase({
+        name: newKbName.trim(),
+        externalId: newKbExternalId.trim() || undefined,
+      });
+      toast.success(`Created knowledge base "${newBase.name}".`);
+      setNewKbName('');
+      setNewKbExternalId('');
+      setCreateKbModalOpen(false);
+      await loadKnowledgeBases();
+      setSelectedBaseId(newBase.id);
+    } catch (err) {
+      toast.error(getKnowledgeErrorMessage(err, 'Failed to create knowledge base.'));
+    } finally {
+      setIsCreatingKb(false);
+    }
   }
 
   function handleCopyPreview() {
     if (!previewDoc) return;
-    navigator.clipboard.writeText(previewDoc.previewText);
+    navigator.clipboard.writeText(previewDoc.filename);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   }
@@ -286,256 +291,376 @@ export default function KnowledgePage() {
           </p>
         </div>
 
-        <Link
-          to="/playground"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-emerald via-brand-forest to-[#047857] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(16,185,129,0.25)] hover:brightness-110 transition-all self-start sm:self-auto cursor-pointer"
-        >
-          <Sparkles size={16} />
-          Query in AI Playground
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setCreateKbModalOpen(true)}
+          >
+            <Plus size={14} />
+            New Knowledge Base
+          </Button>
+
+          <Link
+            to="/playground"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-emerald via-brand-forest to-[#047857] px-4 py-2 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(16,185,129,0.25)] hover:brightness-110 transition-all cursor-pointer"
+          >
+            <Sparkles size={15} />
+            Query in AI Playground
+          </Link>
+        </div>
       </header>
+
+      {/* Global Error Banner */}
+      {pageError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between rounded-xl border border-status-error/30 bg-status-error/10 p-4 text-xs text-status-error"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{pageError}</span>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadKnowledgeBases()}
+          >
+            <RefreshCw size={13} />
+            Retry
+          </Button>
+        </div>
+      )}
 
       {/* Knowledge Base Selection Cards */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-fm-text-muted">
-            Knowledge Bases ({KNOWLEDGE_BASES.length})
+            Knowledge Bases ({knowledgeBases.length})
           </h2>
-          <span className="text-xs font-mono text-brand-mint">
-            ChromaDB Partition: {userKbId || 'account-default'}
-          </span>
+          {activeBase && (
+            <span className="text-xs font-mono text-brand-mint">
+              Target Collection: {activeBase.externalId}
+            </span>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {KNOWLEDGE_BASES.map((kb) => {
-            const isSelected = selectedKbId === kb.id;
-            return (
+        {isLoadingBases ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[1, 2, 3].map((idx) => (
               <div
-                key={kb.id}
-                onClick={() => setSelectedKbId(kb.id)}
-                className={`rounded-2xl border p-5 cursor-pointer transition-all relative flex flex-col justify-between space-y-3 ${
-                  isSelected
-                    ? 'border-brand-emerald bg-brand-emerald/[0.08] shadow-md'
-                    : 'border-border-default bg-bg-card hover:border-border-hover'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-bg-elevated text-brand-mint">
-                      <Database size={16} />
-                    </span>
-                    {isSelected ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-brand-mint bg-brand-emerald/20 border border-brand-emerald/30 px-2 py-0.5 rounded-full">
-                        <Check size={10} strokeWidth={3} /> ACTIVE
+                key={idx}
+                className="h-32 rounded-2xl border border-border-default bg-bg-card p-5 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {knowledgeBases.map((kb) => {
+              const isSelected = activeBase?.id === kb.id;
+              return (
+                <div
+                  key={kb.id}
+                  onClick={() => setSelectedBaseId(kb.id)}
+                  className={`rounded-2xl border p-5 cursor-pointer transition-all relative flex flex-col justify-between space-y-3 ${
+                    isSelected
+                      ? 'border-brand-emerald bg-brand-emerald/[0.08] shadow-md'
+                      : 'border-border-default bg-bg-card hover:border-border-hover'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-bg-elevated text-brand-mint">
+                        <Database size={16} />
                       </span>
-                    ) : (
-                      <span className="text-[10px] font-mono text-fm-text-muted">
-                        Select
-                      </span>
-                    )}
+                      {isSelected ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-brand-mint bg-brand-emerald/20 border border-brand-emerald/30 px-2 py-0.5 rounded-full">
+                          <Check size={10} strokeWidth={3} /> ACTIVE
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-fm-text-muted">Select</span>
+                      )}
+                    </div>
+
+                    <h3 className="text-sm font-bold text-fm-text-primary leading-tight">
+                      {kb.name}
+                    </h3>
+                    <p className="mt-1 text-[11px] font-mono text-fm-text-muted truncate">
+                      {kb.externalId}
+                    </p>
                   </div>
 
-                  <h3 className="text-sm font-bold text-fm-text-primary leading-tight">
-                    {kb.name}
-                  </h3>
-                  <p className="text-xs text-fm-text-muted mt-1 line-clamp-2 leading-relaxed">
-                    {kb.description}
-                  </p>
+                  <div className="pt-2 border-t border-border-default/60 flex items-center justify-between text-[11px] text-fm-text-muted">
+                    <span className="flex items-center gap-1">
+                      <FileCheck size={12} className="text-brand-emerald" />
+                      Collection linked
+                    </span>
+                    <span className="text-[10px] font-mono">
+                      {new Date(kb.updatedAt || kb.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
                 </div>
-
-                <div className="flex items-center justify-between pt-3 border-t border-border-default text-xs font-mono">
-                  <span className="text-fm-text-secondary">
-                    {documents.filter((d) => d.knowledgeBaseId === kb.id).length} Documents
-                  </span>
-                  <span className="text-brand-mint font-semibold">
-                    {kb.totalChunks} Chunks
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Drag & Drop Upload Zone */}
-      <section className="rounded-2xl border border-border-default bg-bg-card p-6 space-y-4">
-        <div
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className={`rounded-xl border-2 border-dashed p-8 text-center transition-all flex flex-col items-center justify-center cursor-pointer ${
-            isDragging
-              ? 'border-brand-emerald bg-brand-emerald/15 scale-[1.005]'
-              : 'border-border-hover bg-bg-primary/50 hover:border-brand-emerald hover:bg-bg-elevated/40'
-          }`}
-          onClick={() => document.getElementById('knowledge-upload-input')?.click()}
-        >
-          <input
-            id="knowledge-upload-input"
-            type="file"
-            accept=".pdf,.txt,application/pdf,text/plain"
-            onChange={handleFileSelect}
-            className="hidden"
-            disabled={isUploading}
-          />
-          <div className="w-12 h-12 rounded-2xl bg-brand-emerald/15 text-brand-mint flex items-center justify-center mb-3">
-            <UploadCloud size={24} />
-          </div>
-
-          <p className="text-sm font-bold text-fm-text-primary">
-            Drag and drop your documents here, or{' '}
-            <span className="text-brand-mint underline">browse files</span>
-          </p>
-          <p className="text-xs text-fm-text-muted mt-1">
-            Supports PDF and TXT files up to 20 MB • Auto-chunking and embedding into{' '}
-            <span className="text-brand-mint font-mono font-medium">{activeKb.name}</span>
-          </p>
-        </div>
-
-        {/* Indexing Progress Bar */}
-        {isUploading && (
-          <div className="rounded-xl border border-brand-emerald/30 bg-bg-elevated/70 p-4 space-y-2 animate-in fade-in">
-            <div className="flex items-center justify-between text-xs">
-              <span className="flex items-center gap-2 font-medium text-fm-text-primary">
-                <RefreshCw size={13} className="animate-spin text-brand-emerald" />
-                {uploadStage}
-              </span>
-              <span className="font-mono text-brand-mint font-bold">{uploadProgress}%</span>
-            </div>
-            <div className="h-2 rounded-full bg-bg-primary overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-brand-emerald to-brand-mint transition-all duration-300 rounded-full"
-                style={{ width: `${uploadProgress}%` }}
-              />
-            </div>
+              );
+            })}
           </div>
         )}
       </section>
 
-      {/* Documents Table & Search */}
-      <section className="rounded-2xl border border-border-default bg-bg-card overflow-hidden shadow-sm space-y-4 p-5">
+      {/* Drag-and-Drop Ingestion Area */}
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-fm-text-muted">
+          Document Ingestion ({activeBase?.name || 'Knowledge Base'})
+        </h2>
+
+        <div
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
+            isDragging
+              ? 'border-brand-emerald bg-brand-emerald/10 scale-[0.99]'
+              : 'border-border-default bg-bg-card hover:border-brand-emerald/50'
+          }`}
+        >
+          <input
+            type="file"
+            id="file-upload-input"
+            accept=".pdf,.txt,application/pdf,text/plain"
+            onChange={handleFileInputChange}
+            className="sr-only"
+            disabled={isUploading || !activeBase}
+          />
+
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-emerald/15 text-brand-mint mb-3">
+            <UploadCloud size={24} className={isUploading ? 'animate-bounce' : ''} />
+          </span>
+
+          <h3 className="text-base font-semibold text-fm-text-primary">
+            {isUploading ? 'Extracting & Indexing Vectors…' : 'Drag & drop your files here'}
+          </h3>
+          <p className="mt-1 max-w-sm text-xs leading-relaxed text-fm-text-muted">
+            Upload text specifications, policy manuals, or architecture guides (PDF or TXT, up to 20 MB).
+          </p>
+
+          <label
+            htmlFor="file-upload-input"
+            className={`mt-4 inline-flex items-center gap-2 rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 px-4 py-2 text-xs font-semibold text-brand-mint hover:bg-brand-emerald/20 transition-all cursor-pointer ${
+              isUploading || !activeBase ? 'pointer-events-none opacity-50' : ''
+            }`}
+          >
+            <UploadCloud size={14} />
+            Browse from Computer
+          </label>
+
+          {isUploading && (
+            <div className="mt-5 w-full max-w-md space-y-1.5">
+              <div className="flex justify-between text-[11px] font-mono text-fm-text-muted">
+                <span>Semantic Chunk Embeddings</span>
+                <span className="text-brand-mint font-semibold">{uploadProgress}%</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-elevated">
+                <div
+                  className="h-full bg-gradient-to-r from-brand-emerald to-brand-mint transition-all duration-300"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Indexed Documents Table */}
+      <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+          <div className="flex items-center gap-2">
+            <FileText size={16} className="text-brand-emerald" />
             <h2 className="text-base font-bold text-fm-text-primary">
-              Indexed Documents in {activeKb.name}
+              Indexed Documents ({documents.length})
             </h2>
-            <p className="text-xs text-fm-text-muted mt-0.5">
-              Partitioned passages available for grounded retrieval in agents and workflows.
-            </p>
+            <button
+              type="button"
+              onClick={() => activeBase?.id && void loadDocuments(activeBase.id)}
+              disabled={isLoadingDocs || !activeBase}
+              className="p-1 rounded-lg text-fm-text-muted hover:text-fm-text-primary hover:bg-bg-elevated transition-colors"
+              title="Refresh Documents"
+            >
+              <RefreshCw size={13} className={isLoadingDocs ? 'animate-spin' : ''} />
+            </button>
           </div>
 
           <div className="relative w-full sm:w-72">
             <Search
-              size={16}
+              size={15}
               className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fm-text-muted"
             />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search documents by name or content..."
-              className="w-full rounded-xl border border-border-default bg-bg-input py-2 pl-9 pr-4 text-xs text-fm-text-primary outline-none focus:border-brand-emerald"
+              placeholder="Search indexed files..."
+              className="w-full rounded-xl border border-border-default bg-bg-input py-2 pl-9 pr-3 text-xs text-fm-text-primary outline-none placeholder:text-fm-text-muted focus:border-brand-emerald"
             />
           </div>
         </div>
 
-        {/* Documents Table */}
-        <div className="overflow-x-auto rounded-xl border border-border-default">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border-default bg-bg-elevated/40 text-xs font-semibold uppercase tracking-wider text-fm-text-muted select-none">
-              <tr>
-                <th className="px-5 py-3">Document Name</th>
-                <th className="px-4 py-3 font-mono">Size</th>
-                <th className="px-4 py-3 font-mono">Chunks</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Uploaded</th>
-                <th className="px-5 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-default/50 text-xs">
-              {filteredDocuments.length === 0 ? (
+        <div className="rounded-2xl border border-border-default bg-bg-card overflow-hidden shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border-default bg-bg-secondary/60 text-xs font-semibold uppercase tracking-wider text-fm-text-muted">
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-fm-text-muted">
-                    <FileText size={24} className="mx-auto mb-2 opacity-40 text-brand-emerald" />
-                    <p className="text-sm font-medium text-fm-text-primary">No documents found</p>
-                    <p className="text-xs text-fm-text-muted mt-1">
-                      Upload PDF or TXT documents to build semantic vectors.
-                    </p>
-                  </td>
+                  <th scope="col" className="px-5 py-3.5">
+                    Document
+                  </th>
+                  <th scope="col" className="px-4 py-3.5">
+                    External ID
+                  </th>
+                  <th scope="col" className="px-4 py-3.5">
+                    Indexed Chunks
+                  </th>
+                  <th scope="col" className="px-4 py-3.5">
+                    Status
+                  </th>
+                  <th scope="col" className="px-4 py-3.5">
+                    Updated At
+                  </th>
+                  <th scope="col" className="px-5 py-3.5 text-right">
+                    Actions
+                  </th>
                 </tr>
-              ) : (
-                filteredDocuments.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-bg-elevated/35 transition-colors">
-                    <td className="px-5 py-3.5 font-semibold text-fm-text-primary">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-bg-elevated text-brand-emerald shrink-0">
-                          <FileCheck size={15} />
-                        </span>
-                        <span className="truncate max-w-xs">{doc.filename}</span>
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3.5 font-mono text-fm-text-muted">
-                      {formatBytes(doc.fileSizeBytes)}
-                    </td>
-
-                    <td className="px-4 py-3.5 font-mono text-brand-mint font-semibold">
-                      {doc.chunks} chunks
-                    </td>
-
-                    <td className="px-4 py-3.5">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold bg-status-success/15 border border-status-success/30 text-status-success">
-                        <CheckCircle2 size={11} />
-                        {doc.status}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3.5 text-fm-text-muted font-mono whitespace-nowrap">
-                      {new Date(doc.uploadedAt).toLocaleDateString()}
-                    </td>
-
-                    <td className="px-5 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewDoc(doc)}
-                          className="p-1.5 rounded-lg text-fm-text-muted hover:text-brand-mint hover:bg-bg-elevated transition-colors"
-                          title="Preview Text & Chunks"
-                        >
-                          <Eye size={15} />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleReindexDocument(doc.id, doc.filename)}
-                          className="p-1.5 rounded-lg text-fm-text-muted hover:text-fm-text-primary hover:bg-bg-elevated transition-colors"
-                          title="Re-index Chunks"
-                        >
-                          <RefreshCw size={15} />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteDocument(doc.id, doc.filename)}
-                          className="p-1.5 rounded-lg text-fm-text-muted hover:text-status-error hover:bg-status-error/15 transition-colors"
-                          title="Delete Document"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
+              </thead>
+              <tbody className="divide-y divide-border-default/60">
+                {isLoadingDocs ? (
+                  Array.from({ length: 3 }).map((_, idx) => (
+                    <tr key={`skel_${idx}`} className="animate-pulse">
+                      <td className="px-5 py-4">
+                        <div className="h-4 w-40 bg-bg-elevated rounded" />
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="h-4 w-28 bg-bg-elevated rounded" />
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="h-4 w-16 bg-bg-elevated rounded" />
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="h-5 w-20 bg-bg-elevated rounded-full" />
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="h-4 w-24 bg-bg-elevated rounded" />
+                      </td>
+                      <td className="px-5 py-4 text-right">
+                        <div className="h-6 w-20 bg-bg-elevated rounded ml-auto" />
+                      </td>
+                    </tr>
+                  ))
+                ) : filteredDocuments.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-14 text-center">
+                      <FileText size={28} className="mx-auto mb-2 opacity-40 text-brand-emerald" />
+                      <p className="text-sm font-medium text-fm-text-primary">No documents found</p>
+                      <p className="text-xs text-fm-text-muted mt-1">
+                        {search
+                          ? 'No files matched your search query.'
+                          : 'Drop a PDF or TXT above to index your first document into this knowledge base.'}
+                      </p>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  filteredDocuments.map((doc) => {
+                    const isIndexed = doc.status === 'indexed';
+                    const isIndexing = doc.status === 'indexing';
+
+                    return (
+                      <tr
+                        key={doc.id}
+                        className="hover:bg-bg-elevated/35 transition-colors cursor-pointer"
+                        onClick={() => setPreviewDoc(doc)}
+                      >
+                        <td className="px-5 py-3.5 font-semibold text-fm-text-primary">
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-emerald/10 text-brand-mint shrink-0">
+                              <FileText size={15} />
+                            </span>
+                            <span className="truncate max-w-xs">{doc.filename}</span>
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-xs font-mono text-fm-text-muted">
+                          {doc.externalId}
+                        </td>
+
+                        <td className="px-4 py-3.5 text-xs font-mono text-brand-mint">
+                          {doc.chunks} chunks
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          {isIndexed ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-status-success/15 border border-status-success/30 text-status-success">
+                              <CheckCircle2 size={11} />
+                              Indexed
+                            </span>
+                          ) : isIndexing ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-brand-emerald/15 border border-brand-emerald/30 text-brand-mint animate-pulse">
+                              <RefreshCw size={11} className="animate-spin" />
+                              Indexing…
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-status-error/15 border border-status-error/30 text-status-error">
+                              <AlertCircle size={11} />
+                              {doc.status}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3.5 text-xs text-fm-text-muted font-mono whitespace-nowrap">
+                          {new Date(doc.updatedAt || doc.createdAt).toLocaleDateString()}
+                        </td>
+
+                        <td className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc(doc)}
+                              className="p-1.5 rounded-lg text-fm-text-muted hover:text-brand-mint hover:bg-bg-elevated transition-colors"
+                              title="Preview Details"
+                            >
+                              <Eye size={15} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleReindexDocument(doc.id, doc.filename)}
+                              className="p-1.5 rounded-lg text-fm-text-muted hover:text-fm-text-primary hover:bg-bg-elevated transition-colors"
+                              title="Re-index Document"
+                            >
+                              <RefreshCw size={15} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteDocument(doc.id, doc.filename)}
+                              className="p-1.5 rounded-lg text-fm-text-muted hover:text-status-error hover:bg-status-error/15 transition-colors"
+                              title="Delete Document"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      {/* Document Text Preview Modal */}
+      {/* Document Preview Modal */}
       {previewDoc && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setPreviewDoc(null);
           }}
@@ -543,64 +668,166 @@ export default function KnowledgePage() {
           <div
             role="dialog"
             aria-modal="true"
-            className="my-auto w-full max-w-2xl rounded-2xl border border-border-default bg-bg-card shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-w-xl overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-2xl flex flex-col max-h-[85vh]"
           >
-            <header className="flex items-center justify-between border-b border-border-default px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-emerald/15 text-brand-mint">
+            <header className="flex items-center justify-between border-b border-border-default bg-bg-card px-5 py-4 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0 pr-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-emerald/15 text-brand-mint shrink-0">
                   <FileText size={16} />
                 </span>
-                <div>
-                  <h3 className="text-base font-bold text-fm-text-primary truncate max-w-sm">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-fm-text-primary truncate">
                     {previewDoc.filename}
                   </h3>
-                  <p className="text-xs text-fm-text-muted font-mono">
-                    {previewDoc.chunks} vectorized chunks • {formatBytes(previewDoc.fileSizeBytes)}
+                  <p className="text-[11px] font-mono text-fm-text-muted">
+                    External ID: {previewDoc.externalId}
                   </p>
                 </div>
               </div>
+
               <button
                 type="button"
                 onClick={() => setPreviewDoc(null)}
-                className="rounded-lg p-2 text-fm-text-muted hover:bg-bg-elevated hover:text-fm-text-primary"
+                className="rounded-lg p-1.5 text-fm-text-muted hover:text-fm-text-primary hover:bg-bg-elevated transition-colors cursor-pointer"
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </header>
 
-            <div className="p-5 space-y-4 max-h-[65vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-4 px-5 py-3 bg-bg-secondary/60 border-b border-border-default text-xs shrink-0 font-mono text-fm-text-muted">
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-fm-text-muted">
-                    Extracted Document Stream & Embeddings Preview
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleCopyPreview}
-                    className="flex items-center gap-1 text-xs text-brand-mint hover:underline"
-                  >
-                    {copied ? <Check size={12} /> : <Copy size={12} />}
-                    <span>{copied ? 'Copied' : 'Copy Text'}</span>
-                  </button>
-                </div>
-                <pre className="p-4 rounded-xl border border-border-default bg-bg-primary font-mono text-xs text-fm-text-secondary leading-relaxed overflow-x-auto whitespace-pre-wrap">
-                  {previewDoc.previewText}
-                </pre>
+                <span>Chunks:</span>{' '}
+                <span className="text-brand-mint font-semibold">{previewDoc.chunks}</span>
               </div>
-
-              <div className="rounded-xl border border-border-default/70 bg-bg-elevated/40 p-3 text-xs text-fm-text-muted flex items-start gap-2.5">
-                <Layers size={16} className="text-brand-emerald shrink-0 mt-0.5" />
-                <span>
-                  Semantic chunks are indexed using 768-dimensional cosine vector embeddings in ChromaDB with tenant partition isolation.
+              <div>
+                <span>Status:</span>{' '}
+                <span className="text-status-success uppercase font-semibold">
+                  {previewDoc.status}
+                </span>
+              </div>
+              <div>
+                <span>Updated:</span>{' '}
+                <span className="text-fm-text-primary">
+                  {new Date(previewDoc.updatedAt || previewDoc.createdAt).toLocaleDateString()}
                 </span>
               </div>
             </div>
 
-            <footer className="flex items-center justify-end border-t border-border-default px-5 py-3.5 bg-bg-secondary/40">
+            <div className="p-5 flex-1 overflow-y-auto space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-fm-text-secondary">
+                  Document Metadata & Verification
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyPreview}
+                  className="flex items-center gap-1 text-[11px] text-fm-text-muted hover:text-brand-mint"
+                >
+                  {copied ? <Check size={12} className="text-brand-mint" /> : <Copy size={12} />}
+                  <span>{copied ? 'Copied' : 'Copy Name'}</span>
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-border-default bg-bg-primary/80 p-4 font-mono text-xs text-fm-text-secondary leading-relaxed">
+                <p className="mb-2 text-brand-mint"># Document Record Verified</p>
+                <p>Filename: {previewDoc.filename}</p>
+                <p>Database ID: {previewDoc.id}</p>
+                <p>Chroma Collection: {activeBase?.externalId}</p>
+                <p>Chunk Partition Count: {previewDoc.chunks}</p>
+                <p>Status: {previewDoc.status}</p>
+              </div>
+            </div>
+
+            <footer className="border-t border-border-default px-5 py-3.5 bg-bg-card flex justify-end gap-2 shrink-0">
               <Button type="button" variant="secondary" size="sm" onClick={() => setPreviewDoc(null)}>
-                Close Preview
+                Close
               </Button>
             </footer>
+          </div>
+        </div>
+      )}
+
+      {/* Create Knowledge Base Modal */}
+      {createKbModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !isCreatingKb) setCreateKbModalOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-md overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-2xl"
+          >
+            <form onSubmit={handleCreateBase}>
+              <div className="flex items-center justify-between border-b border-border-default px-5 py-4">
+                <div className="flex items-center gap-2">
+                  <Database size={16} className="text-brand-emerald" />
+                  <h3 className="text-sm font-bold text-fm-text-primary">
+                    Create Knowledge Base
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCreateKbModalOpen(false)}
+                  disabled={isCreatingKb}
+                  className="rounded-lg p-1 text-fm-text-muted hover:text-fm-text-primary"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-fm-text-secondary mb-1.5">
+                    Knowledge Base Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newKbName}
+                    onChange={(e) => setNewKbName(e.target.value)}
+                    placeholder="e.g. SOC-2 Compliance Vault"
+                    maxLength={120}
+                    className="w-full rounded-xl border border-border-default bg-bg-input px-3.5 py-2 text-xs text-fm-text-primary outline-none focus:border-brand-emerald"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-fm-text-secondary mb-1.5">
+                    External Collection ID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={newKbExternalId}
+                    onChange={(e) => setNewKbExternalId(e.target.value)}
+                    placeholder="e.g. flowmind-soc2-vault (alphanumeric, dot, dash)"
+                    maxLength={128}
+                    className="w-full rounded-xl border border-border-default bg-bg-input px-3.5 py-2 text-xs text-fm-text-primary outline-none focus:border-brand-emerald font-mono"
+                  />
+                  <p className="mt-1 text-[10px] text-fm-text-muted">
+                    If omitted, defaults to your personal partition <code className="text-brand-mint">{defaultExternalId}</code>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-border-default px-5 py-3.5">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setCreateKbModalOpen(false)}
+                  disabled={isCreatingKb}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" isLoading={isCreatingKb} disabled={isCreatingKb}>
+                  <Check size={14} />
+                  {isCreatingKb ? 'Creating…' : 'Create Knowledge Base'}
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}

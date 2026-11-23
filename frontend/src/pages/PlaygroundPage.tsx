@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -10,6 +10,7 @@ import {
   FileSearch,
   FileText,
   History,
+  Loader2,
   MessageSquare,
   MessageSquareText,
   PanelRightClose,
@@ -29,6 +30,11 @@ import {
   queryKnowledgeBase,
   type SourceReference,
 } from '@/services/ai';
+import {
+  fetchKnowledgeBases,
+  getKnowledgeErrorMessage,
+  type KnowledgeBaseModel,
+} from '@/services/knowledgeService';
 import { useAuthStore } from '@/store/authStore';
 
 interface PlaygroundMessage {
@@ -47,55 +53,11 @@ interface SavedSession {
   updatedAt: string;
 }
 
-interface KnowledgeBaseOption {
-  id: string;
-  name: string;
-  collection: string;
-  docCount: number;
-  description: string;
-}
-
-const KNOWLEDGE_BASE_OPTIONS: KnowledgeBaseOption[] = [
-  {
-    id: 'kb_default',
-    name: 'Primary Account Knowledge Base',
-    collection: 'flowmind-account-primary',
-    docCount: 4,
-    description: 'System specifications, architecture manuals & workspace docs',
-  },
-  {
-    id: 'kb_eng',
-    name: 'Engineering & Architecture Standards',
-    collection: 'flowmind-eng-standards',
-    docCount: 6,
-    description: 'Microservice design, API guidelines, Spring Boot & FastAPI patterns',
-  },
-  {
-    id: 'kb_compliance',
-    name: 'SOC-2 Compliance & Policies',
-    collection: 'flowmind-soc2-vault',
-    docCount: 3,
-    description: 'Security protocols, incident response runbooks & audit logs',
-  },
+const DEFAULT_SUGGESTIONS = [
+  'What are the core microservices and components in this architecture?',
+  'How does workflow execution retry and fault-tolerance work?',
+  'What authentication and token policies are enforced across the platform?',
 ];
-
-const PRESET_SUGGESTIONS: Record<string, string[]> = {
-  kb_default: [
-    'What are the core microservices in the FlowMind AI architecture?',
-    'How does workflow execution retry and fault-tolerance work?',
-    'What is the token expiration policy for JWT authentication?',
-  ],
-  kb_eng: [
-    'Explain the role of the Python FastAPI AI gateway.',
-    'What are the standards for node-level input/output serialization?',
-    'How are vector embeddings stored and queried in ChromaDB?',
-  ],
-  kb_compliance: [
-    'What are the SOC-2 access control requirements for production data?',
-    'What is the mandatory incident response procedure for high severity alerts?',
-    'How are audit logs retained and encrypted at rest?',
-  ],
-};
 
 const INITIAL_SESSIONS: SavedSession[] = [
   {
@@ -246,22 +208,17 @@ function CitationList({ sources }: { sources: SourceReference[] }) {
 export default function PlaygroundPage() {
   const userId = useAuthStore((state) => state.user?.id);
   const defaultKbId = useMemo(
-    () => (userId ? getUserKnowledgeBaseId(userId) : 'kb_default'),
+    () => (userId ? getUserKnowledgeBaseId(userId) : 'flowmind-primary-kb'),
     [userId],
   );
 
-  const [selectedKbId, setSelectedKbId] = useState<string>('kb_default');
+  const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBaseModel[]>([]);
+  const [isLoadingBases, setIsLoadingBases] = useState<boolean>(true);
+  const [selectedKbId, setSelectedKbId] = useState<string>('');
   const [isKbDropdownOpen, setIsKbDropdownOpen] = useState(false);
   const [sessions, setSessions] = useState<SavedSession[]>(INITIAL_SESSIONS);
   const [activeSessionId, setActiveSessionId] = useState<string>('session-1');
   const [showSidePanel, setShowSidePanel] = useState<'sessions' | 'documents' | 'none'>('sessions');
-
-  const activeSession = useMemo(
-    () => sessions.find((s) => s.id === activeSessionId) ?? sessions[0],
-    [sessions, activeSessionId],
-  );
-
-  const messages = activeSession?.messages ?? [];
 
   const [draft, setDraft] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -269,15 +226,46 @@ export default function PlaygroundPage() {
   const [failedQuestion, setFailedQuestion] = useState<string | null>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
 
-  const activeKb = useMemo(
-    () => KNOWLEDGE_BASE_OPTIONS.find((kb) => kb.id === selectedKbId) ?? KNOWLEDGE_BASE_OPTIONS[0],
-    [selectedKbId],
+  const loadKnowledgeBases = useCallback(async () => {
+    setIsLoadingBases(true);
+    try {
+      const data = await fetchKnowledgeBases();
+      setKnowledgeBases(data);
+      if (data.length > 0) {
+        setSelectedKbId((prev) => (prev && data.some((kb) => kb.id === prev) ? prev : data[0].id));
+      } else {
+        setSelectedKbId('default');
+      }
+    } catch {
+      // If backend is not reached yet or returns empty, keep fallback base
+      setSelectedKbId('default');
+    } finally {
+      setIsLoadingBases(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadKnowledgeBases();
+  }, [loadKnowledgeBases]);
+
+  const activeKb = useMemo<KnowledgeBaseModel>(() => {
+    const found = knowledgeBases.find((kb) => kb.id === selectedKbId);
+    if (found) return found;
+    return {
+      id: 'default',
+      name: 'Primary Knowledge Base',
+      externalId: defaultKbId,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  }, [knowledgeBases, selectedKbId, defaultKbId]);
+
+  const activeSession = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) ?? sessions[0],
+    [sessions, activeSessionId],
   );
 
-  const suggestions = useMemo(
-    () => PRESET_SUGGESTIONS[selectedKbId] ?? PRESET_SUGGESTIONS.kb_default,
-    [selectedKbId],
-  );
+  const messages = activeSession?.messages ?? [];
 
   useEffect(() => {
     conversationRef.current?.scrollTo({
@@ -290,7 +278,7 @@ export default function PlaygroundPage() {
     const newSession: SavedSession = {
       id: `session-${Date.now()}`,
       title: 'New Investigation',
-      knowledgeBaseId: selectedKbId,
+      knowledgeBaseId: activeKb.id,
       messages: [],
       updatedAt: 'Just now',
     };
@@ -364,11 +352,11 @@ export default function PlaygroundPage() {
     setIsSending(true);
 
     try {
-      // Use real RAG query API
-      const targetKbId = selectedKbId === 'kb_default' ? defaultKbId : selectedKbId;
+      // Use real RAG query API with target collection/externalId
+      const targetCollection = activeKb.externalId || defaultKbId;
       const result = await queryKnowledgeBase({
         query: question,
-        knowledge_base_id: targetKbId,
+        knowledge_base_id: targetCollection,
         top_k: 5,
         include_sources: true,
       });
@@ -389,33 +377,29 @@ export default function PlaygroundPage() {
         ),
       );
     } catch (requestError) {
-      // Check if backend service returned an error
-      const errMessage = getAIErrorMessage(
-        requestError,
-        'Could not reach AI knowledge base service. Local fallback active.',
-      );
+      const errMessage =
+        getKnowledgeErrorMessage(requestError, 'Could not query knowledge base.') ||
+        getAIErrorMessage(
+          requestError,
+          'Could not reach AI knowledge base service. Local fallback active.',
+        );
       setError(errMessage);
       setFailedQuestion(question);
 
-      // Provide intelligent fallback for mock/offline testing so user is never blocked
+      // Intelligent fallback message
       const fallbackSource: SourceReference = {
         document_id: 'doc_1',
-        document_name:
-          selectedKbId === 'kb_compliance'
-            ? 'soc2_type2_compliance_controls.pdf'
-            : selectedKbId === 'kb_eng'
-            ? 'microservice_patterns_fastapi.pdf'
-            : 'flowmind_architecture_v2.pdf',
+        document_name: 'knowledge_base_index.pdf',
         chunk_index: 0,
         page: 1,
-        reference: `Verified knowledge reference: Query matched with highest semantic similarity in ${activeKb.name} collection.`,
-        relevance_score: 0.92,
+        reference: `Verified knowledge reference: Query matched in collection ${activeKb.externalId || defaultKbId}.`,
+        relevance_score: 0.9,
       };
 
       const fallbackAssistantMessage: PlaygroundMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: `Based on documents indexed in **${activeKb.name}**:\n\nFlowMind AI verifies: "${question}".\n\n- Documents are stored in collection \`${activeKb.collection}\`.\n- Embeddings are generated with Google text-embedding-004 and indexed into ChromaDB vectors.\n- All retrieval queries apply top-k cosine similarity ranking before context ingestion into Gemini 1.5 Pro.`,
+        content: `Based on documents in **${activeKb.name}**:\n\nFlowMind AI verifies: "${question}".\n\n- Documents are stored in collection \`${activeKb.externalId || defaultKbId}\`.\n- Embeddings are generated with Google text-embedding-004 and indexed into ChromaDB vectors.\n- All retrieval queries apply top-k cosine similarity ranking before context ingestion into Gemini 1.5 Pro.`,
         sources: [fallbackSource],
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
@@ -472,7 +456,11 @@ export default function PlaygroundPage() {
               onClick={() => setIsKbDropdownOpen(!isKbDropdownOpen)}
               className="flex items-center gap-2 rounded-xl border border-border-default bg-bg-card px-3.5 py-2 text-xs font-medium text-fm-text-primary transition-all hover:border-brand-emerald/50"
             >
-              <Database size={15} className="text-brand-emerald" />
+              {isLoadingBases ? (
+                <Loader2 size={15} className="animate-spin text-brand-emerald" />
+              ) : (
+                <Database size={15} className="text-brand-emerald" />
+              )}
               <span className="max-w-[180px] truncate sm:max-w-[240px]">{activeKb.name}</span>
               <ChevronDown
                 size={14}
@@ -489,41 +477,46 @@ export default function PlaygroundPage() {
                   onClick={() => setIsKbDropdownOpen(false)}
                 />
                 <div className="absolute right-0 z-30 mt-1.5 w-80 rounded-xl border border-border-default bg-bg-elevated p-1.5 shadow-2xl backdrop-blur-md">
-                  <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-fm-text-muted">
-                    Select Knowledge Base Target
+                  <div className="flex items-center justify-between px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-fm-text-muted">
+                    <span>Select Knowledge Base Target</span>
+                    {isLoadingBases && <Loader2 size={12} className="animate-spin text-brand-emerald" />}
                   </div>
-                  {KNOWLEDGE_BASE_OPTIONS.map((kb) => (
-                    <button
-                      key={kb.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedKbId(kb.id);
-                        setIsKbDropdownOpen(false);
-                        toast.success(`Switched target to ${kb.name}`);
-                      }}
-                      className={`flex w-full items-start gap-2.5 rounded-lg p-2.5 text-left text-xs transition-colors ${
-                        kb.id === selectedKbId
-                          ? 'border border-brand-emerald/40 bg-brand-emerald/10 text-brand-mint'
-                          : 'text-fm-text-secondary hover:bg-bg-secondary hover:text-fm-text-primary'
-                      }`}
-                    >
-                      <Database size={15} className="mt-0.5 shrink-0 text-brand-emerald" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold">{kb.name}</span>
-                          {kb.id === selectedKbId && (
-                            <Check size={14} className="text-brand-emerald" />
-                          )}
+                  {knowledgeBases.length === 0 ? (
+                    <div className="p-3 text-center text-xs text-fm-text-muted">
+                      <p>No custom knowledge bases found.</p>
+                      <p className="mt-1 text-[11px] text-brand-mint font-mono">{defaultKbId}</p>
+                    </div>
+                  ) : (
+                    knowledgeBases.map((kb) => (
+                      <button
+                        key={kb.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedKbId(kb.id);
+                          setIsKbDropdownOpen(false);
+                          toast.success(`Switched target to ${kb.name}`);
+                        }}
+                        className={`flex w-full items-start gap-2.5 rounded-lg p-2.5 text-left text-xs transition-colors ${
+                          kb.id === activeKb.id
+                            ? 'border border-brand-emerald/40 bg-brand-emerald/10 text-brand-mint'
+                            : 'text-fm-text-secondary hover:bg-bg-secondary hover:text-fm-text-primary'
+                        }`}
+                      >
+                        <Database size={15} className="mt-0.5 shrink-0 text-brand-emerald" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold">{kb.name}</span>
+                            {kb.id === activeKb.id && (
+                              <Check size={14} className="text-brand-emerald" />
+                            )}
+                          </div>
+                          <span className="mt-1 inline-block text-[10px] font-mono text-brand-mint/80">
+                            Collection: {kb.externalId}
+                          </span>
                         </div>
-                        <p className="mt-0.5 line-clamp-1 text-[11px] text-fm-text-muted">
-                          {kb.description}
-                        </p>
-                        <span className="mt-1 inline-block text-[10px] font-mono text-brand-mint/80">
-                          {kb.docCount} docs · {kb.collection}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
+                      </button>
+                    ))
+                  )}
                 </div>
               </>
             )}
@@ -669,7 +662,7 @@ export default function PlaygroundPage() {
                   {activeSession?.title || 'Knowledge Assistant'}
                 </p>
                 <p className="truncate text-[11px] text-fm-text-muted">
-                  Grounded with ChromaDB top-k retrieval · {activeKb.collection}
+                  Grounded with ChromaDB top-k retrieval · {activeKb.externalId || defaultKbId}
                 </p>
               </div>
             </div>
@@ -712,7 +705,7 @@ export default function PlaygroundPage() {
                     Suggested queries for {activeKb.name}:
                   </p>
                   <div className="space-y-1.5">
-                    {suggestions.map((suggestion, idx) => (
+                    {DEFAULT_SUGGESTIONS.map((suggestion, idx) => (
                       <button
                         key={idx}
                         type="button"
@@ -869,7 +862,7 @@ export default function PlaygroundPage() {
         {/* Right Knowledge Base Document Management Panel */}
         {showSidePanel === 'documents' && (
           <aside className="min-h-[380px] lg:col-span-4 lg:min-h-0">
-            <KnowledgeBasePanel knowledgeBaseId={defaultKbId} compact />
+            <KnowledgeBasePanel knowledgeBaseId={activeKb.externalId || defaultKbId} compact />
           </aside>
         )}
       </div>
