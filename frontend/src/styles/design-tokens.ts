@@ -1,51 +1,59 @@
-// FlowMind AI Design System Tokens
+// FlowMind AI Design System Tokens — Emerald / Forest Graphite Theme
 
 export const colors = {
-  // Backgrounds
+  // Backgrounds: Dark graphite with deep forest undertones
   bg: {
-    primary: '#0B0913',
-    secondary: '#110D1A',
-    card: '#171020',
-    elevated: '#24142D',
-    hover: '#2D1B38',
-    input: '#1A0F25',
+    primary: '#0C0F0D',
+    secondary: '#111613',
+    card: '#161D19',
+    elevated: '#1D2621',
+    hover: '#26332C',
+    input: '#121814',
   },
-  // Brand
+  // Brand: Deep forest green, emerald accents, and muted mint
   brand: {
-    pink: '#E85CB9',
-    magenta: '#BD45E8',
-    violet: '#A66BFA',
-    pinkHover: '#F06DC7',
-    magentaHover: '#CA5BF0',
-    violetHover: '#B57FFF',
+    emerald: '#10B981',
+    forest: '#059669',
+    mint: '#6EE7B7',
+    emeraldHover: '#34D399',
+    forestHover: '#10B981',
+    mintHover: '#A7F3D0',
+    // Backward compatibility aliases
+    pink: '#10B981',
+    magenta: '#059669',
+    violet: '#6EE7B7',
+    pinkHover: '#34D399',
+    magentaHover: '#10B981',
+    violetHover: '#A7F3D0',
   },
-  // Text
+  // Text: Muted mint and graphite neutrals
   text: {
-    primary: '#F7F0F8',
-    secondary: '#B9ADBF',
-    muted: '#8A7D91',
-    accent: '#E85CB9',
+    primary: '#ECFDF5',
+    secondary: '#A7BFA9',
+    muted: '#6B8071',
+    accent: '#10B981',
   },
-  // Borders
+  // Borders: Subtle emerald-tinted translucent lines
   border: {
-    default: 'rgba(189, 69, 232, 0.15)',
-    hover: 'rgba(232, 92, 185, 0.3)',
-    active: 'rgba(232, 92, 185, 0.5)',
+    default: 'rgba(16, 185, 129, 0.15)',
+    hover: 'rgba(52, 211, 153, 0.3)',
+    active: 'rgba(52, 211, 153, 0.5)',
   },
-  // Status
+  // Semantic Status
   status: {
-    success: '#4ADE80',
+    success: '#34D399',
     warning: '#FBBF24',
     error: '#F87171',
-    info: '#60A5FA',
+    info: '#38BDF8',
   },
-  // Gradients (as CSS strings)
+  // Gradients
   gradient: {
-    primary: 'linear-gradient(135deg, #E85CB9 0%, #BD45E8 50%, #A66BFA 100%)',
-    subtle: 'linear-gradient(135deg, rgba(232, 92, 185, 0.1) 0%, rgba(189, 69, 232, 0.1) 100%)',
-    card: 'linear-gradient(180deg, rgba(23, 16, 32, 0.8) 0%, rgba(17, 13, 26, 0.9) 100%)',
-    glow: 'radial-gradient(circle, rgba(232, 92, 185, 0.15) 0%, transparent 70%)',
-    text: 'linear-gradient(90deg, #E85CB9, #BD45E8, #A66BFA)',
+    primary: 'linear-gradient(135deg, #10B981 0%, #059669 50%, #047857 100%)',
+    emeraldMint: 'linear-gradient(135deg, #34D399 0%, #10B981 50%, #059669 100%)',
+    subtle: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.1) 100%)',
+    card: 'linear-gradient(180deg, rgba(22, 29, 25, 0.85) 0%, rgba(17, 22, 19, 0.95) 100%)',
+    glow: 'radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, transparent 70%)',
+    text: 'linear-gradient(90deg, #6EE7B7, #10B981, #34D399)',
   },
 } as const;
 
@@ -104,17 +112,20 @@ export const borderRadius = {
 } as const;
 
 export const shadows = {
-  sm: '0 1px 2px rgba(0, 0, 0, 0.3)',
-  md: '0 4px 6px rgba(0, 0, 0, 0.4)',
-  lg: '0 10px 15px rgba(0, 0, 0, 0.5)',
-  xl: '0 20px 25px rgba(0, 0, 0, 0.5)',
+  sm: '0 1px 2px rgba(0, 0, 0, 0.4)',
+  md: '0 4px 6px rgba(0, 0, 0, 0.5)',
+  lg: '0 10px 15px rgba(0, 0, 0, 0.6)',
+  xl: '0 20px 25px rgba(0, 0, 0, 0.7)',
   glow: {
-    pink: '0 0 20px rgba(232, 92, 185, 0.3)',
-    magenta: '0 0 20px rgba(189, 69, 232, 0.3)',
-    violet: '0 0 20px rgba(166, 107, 250, 0.3)',
+    emerald: '0 0 20px rgba(16, 185, 129, 0.3)',
+    forest: '0 0 20px rgba(5, 150, 105, 0.3)',
+    mint: '0 0 20px rgba(110, 231, 183, 0.3)',
+    pink: '0 0 20px rgba(16, 185, 129, 0.3)',
+    magenta: '0 0 20px rgba(5, 150, 105, 0.3)',
+    violet: '0 0 20px rgba(110, 231, 183, 0.3)',
   },
-  card: '0 4px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(189, 69, 232, 0.1)',
-  elevated: '0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(189, 69, 232, 0.15)',
+  card: '0 4px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(16, 185, 129, 0.1)',
+  elevated: '0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(16, 185, 129, 0.15)',
 } as const;
 
 export const animation = {

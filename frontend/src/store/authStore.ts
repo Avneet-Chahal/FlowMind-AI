@@ -12,12 +12,22 @@ interface AuthStore {
   isInitialized: boolean;
 
   // Actions
-  login: (payload: LoginPayload) => Promise<void>;
+  login: (payload: LoginPayload, rememberMe?: boolean) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   restoreSession: () => Promise<void>;
-  setAuth: (user: User, token: string) => void;
+  setAuth: (user: User, token: string, rememberMe?: boolean) => void;
   clearAuth: () => void;
+}
+
+function storeToken(token: string, rememberMe: boolean) {
+  localStorage.removeItem('flowmind_token');
+  sessionStorage.removeItem('flowmind_token');
+  if (rememberMe) {
+    localStorage.setItem('flowmind_token', token);
+  } else {
+    sessionStorage.setItem('flowmind_token', token);
+  }
 }
 
 export const useAuthStore = create<AuthStore>()(
@@ -29,17 +39,18 @@ export const useAuthStore = create<AuthStore>()(
       isLoading: false,
       isInitialized: false,
 
-      setAuth: (user, token) => {
-        localStorage.setItem('flowmind_token', token);
+      setAuth: (user, token, rememberMe = true) => {
+        storeToken(token, rememberMe);
         set({ user, token, isAuthenticated: true, isLoading: false });
       },
 
       clearAuth: () => {
         localStorage.removeItem('flowmind_token');
+        sessionStorage.removeItem('flowmind_token');
         set({ user: null, token: null, isAuthenticated: false, isLoading: false });
       },
 
-      login: async (payload) => {
+      login: async (payload, rememberMe = true) => {
         set({ isLoading: true });
         try {
           const data = await loginApi(payload);
@@ -47,12 +58,12 @@ export const useAuthStore = create<AuthStore>()(
             id: data.user.id,
             name: data.user.name,
             email: data.user.email,
-            role: data.user.role as User['role'],
+            role: data.user.role,
             avatarUrl: data.user.avatarUrl ?? undefined,
             createdAt: data.user.createdAt,
-            updatedAt: data.user.createdAt,
+            updatedAt: data.user.updatedAt,
           };
-          get().setAuth(user, data.token);
+          get().setAuth(user, data.token, rememberMe);
         } catch (error) {
           set({ isLoading: false });
           throw error;
@@ -67,10 +78,10 @@ export const useAuthStore = create<AuthStore>()(
             id: data.user.id,
             name: data.user.name,
             email: data.user.email,
-            role: data.user.role as User['role'],
+            role: data.user.role,
             avatarUrl: data.user.avatarUrl ?? undefined,
             createdAt: data.user.createdAt,
-            updatedAt: data.user.createdAt,
+            updatedAt: data.user.updatedAt,
           };
           get().setAuth(user, data.token);
         } catch (error) {
@@ -85,7 +96,9 @@ export const useAuthStore = create<AuthStore>()(
       },
 
       restoreSession: async () => {
-        const token = localStorage.getItem('flowmind_token');
+        const token =
+          localStorage.getItem('flowmind_token') ||
+          sessionStorage.getItem('flowmind_token');
         if (!token) {
           set({ isInitialized: true });
           return;
@@ -102,7 +115,7 @@ export const useAuthStore = create<AuthStore>()(
     }),
     {
       name: 'flowmind-auth',
-      partialize: (state) => ({ token: state.token }),
+      partialize: () => ({}),
     },
   ),
 );

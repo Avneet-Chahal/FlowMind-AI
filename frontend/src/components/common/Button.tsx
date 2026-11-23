@@ -29,10 +29,10 @@ export default function Button({
 
   const variants = {
     primary: `
-      bg-gradient-to-r from-brand-pink via-brand-magenta to-brand-violet
+      bg-gradient-to-r from-brand-emerald via-brand-forest to-[#047857]
       text-white
-      shadow-[0_4px_20px_rgba(232,92,185,0.3)]
-      hover:shadow-[0_6px_28px_rgba(232,92,185,0.45)]
+      shadow-[0_4px_20px_rgba(16,185,129,0.25)]
+      hover:shadow-[0_6px_28px_rgba(16,185,129,0.38)]
       hover:brightness-110
       active:brightness-95
     `,
@@ -50,8 +50,8 @@ export default function Button({
 
   const sizes = {
     sm: 'px-4 py-2 text-sm',
-    md: 'px-6 py-3 text-sm',
-    lg: 'px-8 py-3.5 text-base',
+    md: 'px-6 py-2.5 text-sm',
+    lg: 'px-8 py-3 text-base',
   };
 
   return (
@@ -72,4 +72,3 @@ export default function Button({
     </motion.button>
   );
 }
-

@@ -1,0 +1,43 @@
+// ============================================================
+// FlowMind AI — Dashboard Types
+// ============================================================
+
+export interface DashboardMetric {
+  label: string;
+  value: number;
+  previousValue?: number;
+  changePercent?: number;
+  icon: string;
+}
+
+export interface DashboardOverview {
+  totalWorkflows: number;
+  activeAgents: number;
+  successfulExecutions: number;
+  totalDocuments: number;
+}
+
+export interface WorkflowActivity {
+  id: string;
+  name: string;
+  status: 'completed' | 'running' | 'failed' | 'pending';
+  triggeredAt: string;
+  duration?: number;
+  executionCount: number;
+}
+
+export interface ExecutionDataPoint {
+  date: string;
+  successful: number;
+  failed: number;
+  total: number;
+}
+
+export interface ActivityEvent {
+  id: string;
+  type: 'workflow_created' | 'agent_configured' | 'document_uploaded' | 'workflow_executed';
+  title: string;
+  description: string;
+  timestamp: string;
+}
+

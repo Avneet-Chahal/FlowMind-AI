@@ -9,10 +9,22 @@ const apiClient: AxiosInstance = axios.create({
   },
 });
 
+function getStoredToken(): string | null {
+  return (
+    localStorage.getItem('flowmind_token') ||
+    sessionStorage.getItem('flowmind_token')
+  );
+}
+
+function clearStoredAuth() {
+  localStorage.removeItem('flowmind_token');
+  sessionStorage.removeItem('flowmind_token');
+}
+
 // Request interceptor — attach JWT
 apiClient.interceptors.request.use(
   (reqConfig: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('flowmind_token');
+    const token = getStoredToken();
     if (token && reqConfig.headers) {
       reqConfig.headers.Authorization = `Bearer ${token}`;
     }
@@ -26,7 +38,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('flowmind_token');
+      clearStoredAuth();
       window.location.href = '/login';
     }
     return Promise.reject(error);
@@ -43,7 +55,7 @@ export const aiClient: AxiosInstance = axios.create({
 
 aiClient.interceptors.request.use(
   (reqConfig: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('flowmind_token');
+    const token = getStoredToken();
     if (token && reqConfig.headers) {
       reqConfig.headers.Authorization = `Bearer ${token}`;
     }

@@ -54,10 +54,10 @@ export interface WorkflowEdge {
 export interface Workflow {
   id: string;
   name: string;
-  description: string;
-  status: 'draft' | 'active' | 'paused' | 'archived';
-  nodes: WorkflowNode[];
-  edges: WorkflowEdge[];
+  description: string | null;
+  status: 'draft' | 'active' | 'inactive' | 'archived';
+  triggerType: string | null;
+  workflowDefinition: string | null;
   createdAt: string;
   updatedAt: string;
 }

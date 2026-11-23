@@ -15,7 +15,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     return (
       <div className="min-h-screen bg-bg-primary flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <Loader2 size={32} className="text-brand-pink animate-spin" />
+          <Loader2 size={32} className="text-brand-emerald animate-spin" />
           <p className="text-fm-text-muted text-sm">Restoring session…</p>
         </div>
       </div>
@@ -28,4 +28,3 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   return <>{children}</>;
 }
-

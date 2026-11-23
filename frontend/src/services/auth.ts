@@ -20,9 +20,10 @@ interface AuthData {
     id: string;
     name: string;
     email: string;
-    role: string;
-    avatarUrl: string | null;
+    role: User['role'];
+    avatarUrl?: string | null;
     createdAt: string;
+    updatedAt: string;
   };
 }
 
