@@ -14,6 +14,7 @@ import {
   Plug,
   BarChart3,
   History,
+  Activity,
 } from 'lucide-react';
 
 const navItems = [
@@ -25,6 +26,7 @@ const navItems = [
   { to: '/integrations', icon: Plug, label: 'Integrations' },
   { to: '/executions', icon: History, label: 'Execution History' },
   { to: '/analytics', icon: BarChart3, label: 'Analytics' },
+  { to: '/monitoring', icon: Activity, label: 'System Monitoring' },
 ];
 
 const bottomItems = [

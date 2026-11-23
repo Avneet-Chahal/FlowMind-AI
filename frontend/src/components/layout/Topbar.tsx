@@ -13,6 +13,7 @@ const routeLabels: Record<string, string> = {
   '/integrations': 'Integrations',
   '/executions': 'Execution History',
   '/analytics': 'Analytics',
+  '/monitoring': 'System Monitoring',
   '/settings': 'Settings',
 };
 
