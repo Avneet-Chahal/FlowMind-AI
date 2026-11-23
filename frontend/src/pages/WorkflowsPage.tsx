@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   CalendarClock,
   Eye,
@@ -11,10 +11,18 @@ import {
   Workflow as WorkflowIcon,
   X,
   Zap,
+  Play,
+  Ban,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Layers,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Button from '@/components/common/Button';
 import Input from '@/components/common/Input';
+import RunWorkflowModal from '@/components/workflow/RunWorkflowModal';
+import ExecutionResultsPanel from '@/components/workflow/ExecutionResultsPanel';
 import {
   createWorkflow,
   deleteWorkflow,
@@ -26,6 +34,11 @@ import {
   type WorkflowStatus,
 } from '@/services/workflowService';
 import type { Workflow } from '@/types';
+import type {
+  WorkflowExecution,
+  NodeExecutionResult,
+  RunWorkflowPayload,
+} from '@/types/execution';
 
 type DialogMode = 'create' | 'edit' | 'view';
 type StatusFilter = 'all' | WorkflowStatus;
@@ -130,7 +143,7 @@ function WorkflowDialog({
             onClick={onClose}
             disabled={isSaving}
             aria-label="Close dialog"
-            className="rounded-lg p-2 text-fm-text-muted transition-colors hover:bg-bg-elevated hover:text-fm-text-primary disabled:opacity-50"
+            className="rounded-lg p-2 text-fm-text-muted transition-colors hover:bg-bg-elevated hover:text-fm-text-primary disabled:opacity-50 cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -235,6 +248,12 @@ export default function WorkflowsPage() {
   const [updatingIds, setUpdatingIds] = useState<Set<string>>(() => new Set());
   const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set());
 
+  // Workflow Execution State
+  const [workflowToRun, setWorkflowToRun] = useState<Workflow | null>(null);
+  const [activeExecution, setActiveExecution] = useState<WorkflowExecution | null>(null);
+  const [recentExecutions, setRecentExecutions] = useState<Record<string, WorkflowExecution>>({});
+  const executionTimeoutRef = useRef<number | null>(null);
+
   const loadWorkflows = useCallback(async () => {
     setIsLoading(true);
     setLoadError('');
@@ -250,6 +269,15 @@ export default function WorkflowsPage() {
   useEffect(() => {
     void loadWorkflows();
   }, [loadWorkflows]);
+
+  // Clean up timer on unmount
+  useEffect(() => {
+    return () => {
+      if (executionTimeoutRef.current !== null) {
+        clearTimeout(executionTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const filteredWorkflows = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -373,6 +401,265 @@ export default function WorkflowsPage() {
     }
   }
 
+  // --- Workflow Execution Handlers ---
+  function handleOpenRunModal(workflow: Workflow) {
+    setWorkflowToRun(workflow);
+  }
+
+  function handleStartExecution(payload: RunWorkflowPayload) {
+    if (!workflowToRun) return;
+    const workflow = workflowToRun;
+    setWorkflowToRun(null);
+
+    const execId = `exec_${Date.now().toString(36).slice(-6)}`;
+    const startTime = new Date();
+
+    const initialNodes: NodeExecutionResult[] = [
+      {
+        id: `node-1-${Date.now()}`,
+        nodeId: 'input-validator',
+        nodeType: 'trigger',
+        sequence: 1,
+        status: 'COMPLETED',
+        startedAt: startTime.toISOString(),
+        finishedAt: new Date(startTime.getTime() + 85).toISOString(),
+        durationMs: 85,
+        input: payload.input,
+        output: {
+          schemaValidation: 'PASSED',
+          timestamp: startTime.toISOString(),
+          parametersProcessed: Object.keys(payload.input).length,
+        },
+      },
+      {
+        id: `node-2-${Date.now()}`,
+        nodeId: 'knowledge-retrieval',
+        nodeType: 'retrieval',
+        sequence: 2,
+        status: 'RUNNING',
+        startedAt: new Date(startTime.getTime() + 90).toISOString(),
+        finishedAt: null,
+        input: {
+          query: typeof payload.input.event === 'string' ? payload.input.event : 'context_query',
+          topK: 5,
+          accountScope: 'current_user',
+        },
+        output: null,
+      },
+      {
+        id: `node-3-${Date.now()}`,
+        nodeId: 'gemini-agent-reasoning',
+        nodeType: 'llm',
+        sequence: 3,
+        status: 'PENDING',
+        startedAt: new Date(startTime.getTime() + 200).toISOString(),
+        finishedAt: null,
+        input: {
+          model: 'gemini-1.5-pro',
+          temperature: 0.2,
+          instruction: 'Evaluate business logic parameters and format result',
+        },
+        output: null,
+      },
+      {
+        id: `node-4-${Date.now()}`,
+        nodeId: 'action-dispatcher',
+        nodeType: 'action',
+        sequence: 4,
+        status: 'PENDING',
+        startedAt: new Date(startTime.getTime() + 300).toISOString(),
+        finishedAt: null,
+        input: {
+          destination: 'webhook-subscriber',
+          protocol: 'event-stream',
+        },
+        output: null,
+      },
+    ];
+
+    const execution: WorkflowExecution = {
+      id: execId,
+      workflowId: workflow.id,
+      workflowName: workflow.name,
+      status: 'RUNNING',
+      triggerType: payload.triggerType,
+      startedAt: startTime.toISOString(),
+      finishedAt: null,
+      input: payload.input,
+      output: null,
+      nodeResults: initialNodes,
+    };
+
+    setActiveExecution(execution);
+    setRecentExecutions((prev) => ({ ...prev, [workflow.id]: execution }));
+    toast.success(`Workflow "${workflow.name}" started.`);
+
+    // Simulate Step 2 Completion & Step 3 Running
+    executionTimeoutRef.current = window.setTimeout(() => {
+      setActiveExecution((prev) => {
+        if (!prev || prev.status !== 'RUNNING') return prev;
+        const updatedNodes = prev.nodeResults.map((n) => {
+          if (n.sequence === 2) {
+            return {
+              ...n,
+              status: 'COMPLETED' as const,
+              finishedAt: new Date().toISOString(),
+              durationMs: 340,
+              output: {
+                chunksMatched: 3,
+                topSimilarityScore: 0.962,
+                documents: ['policy_handbook.pdf', 'system_architecture.txt'],
+              },
+            };
+          }
+          if (n.sequence === 3) {
+            return {
+              ...n,
+              status: 'RUNNING' as const,
+              startedAt: new Date().toISOString(),
+            };
+          }
+          return n;
+        });
+        const updated = { ...prev, nodeResults: updatedNodes };
+        setRecentExecutions((p) => ({ ...p, [workflow.id]: updated }));
+        return updated;
+      });
+
+      // Simulate Step 3 Completion & Step 4 Running
+      executionTimeoutRef.current = window.setTimeout(() => {
+        setActiveExecution((prev) => {
+          if (!prev || prev.status !== 'RUNNING') return prev;
+          const updatedNodes = prev.nodeResults.map((n) => {
+            if (n.sequence === 3) {
+              return {
+                ...n,
+                status: 'COMPLETED' as const,
+                finishedAt: new Date().toISOString(),
+                durationMs: 780,
+                output: {
+                  synthesis: 'Execution conditions validated. Routing criteria met.',
+                  confidence: 0.985,
+                  tokensUsed: 412,
+                },
+              };
+            }
+            if (n.sequence === 4) {
+              return {
+                ...n,
+                status: 'RUNNING' as const,
+                startedAt: new Date().toISOString(),
+              };
+            }
+            return n;
+          });
+          const updated = { ...prev, nodeResults: updatedNodes };
+          setRecentExecutions((p) => ({ ...p, [workflow.id]: updated }));
+          return updated;
+        });
+
+        // Simulate Step 4 Completion and Full Workflow Completion
+        executionTimeoutRef.current = window.setTimeout(() => {
+          setActiveExecution((prev) => {
+            if (!prev || prev.status !== 'RUNNING') return prev;
+            const finish = new Date();
+            const totalDuration = finish.getTime() - new Date(prev.startedAt).getTime();
+            const finalNodes = prev.nodeResults.map((n) => {
+              if (n.sequence === 4) {
+                return {
+                  ...n,
+                  status: 'COMPLETED' as const,
+                  finishedAt: finish.toISOString(),
+                  durationMs: 145,
+                  output: {
+                    dispatched: true,
+                    receiptId: `rcpt_${finish.getTime()}`,
+                    status: 'DELIVERED',
+                  },
+                };
+              }
+              return n;
+            });
+
+            const completedExecution: WorkflowExecution = {
+              ...prev,
+              status: 'COMPLETED',
+              finishedAt: finish.toISOString(),
+              durationMs: totalDuration,
+              output: {
+                workflowStatus: 'SUCCESS',
+                processedAt: finish.toISOString(),
+                nodePipelineCompleted: 4,
+                finalResult: 'Workflow execution cycle finished cleanly without warnings.',
+              },
+              nodeResults: finalNodes,
+            };
+            setRecentExecutions((p) => ({ ...p, [workflow.id]: completedExecution }));
+            toast.success(`Workflow "${workflow.name}" completed successfully.`);
+            return completedExecution;
+          });
+        }, 1200);
+      }, 1400);
+    }, 1200);
+  }
+
+  function handleCancelExecution() {
+    if (!activeExecution || activeExecution.status !== 'RUNNING') return;
+    if (executionTimeoutRef.current !== null) {
+      clearTimeout(executionTimeoutRef.current);
+      executionTimeoutRef.current = null;
+    }
+
+    const cancelledTime = new Date();
+    const duration = cancelledTime.getTime() - new Date(activeExecution.startedAt).getTime();
+
+    const cancelledNodes = activeExecution.nodeResults.map((n) => {
+      if (n.status === 'RUNNING') {
+        return {
+          ...n,
+          status: 'CANCELLED' as const,
+          finishedAt: cancelledTime.toISOString(),
+          error: 'Execution cancelled by user while in progress.',
+        };
+      }
+      if (n.status === 'PENDING') {
+        return {
+          ...n,
+          status: 'CANCELLED' as const,
+          finishedAt: cancelledTime.toISOString(),
+          error: 'Skipped due to pipeline cancellation.',
+        };
+      }
+      return n;
+    });
+
+    const cancelledExecution: WorkflowExecution = {
+      ...activeExecution,
+      status: 'CANCELLED',
+      finishedAt: cancelledTime.toISOString(),
+      durationMs: duration,
+      error: 'Workflow execution cancelled by user request.',
+      nodeResults: cancelledNodes,
+    };
+
+    setActiveExecution(cancelledExecution);
+    setRecentExecutions((prev) => ({
+      ...prev,
+      [activeExecution.workflowId]: cancelledExecution,
+    }));
+    toast.error('Workflow execution cancelled.');
+  }
+
+  function handleRerunExecution() {
+    if (!activeExecution) return;
+    const targetWorkflow = workflows.find((w) => w.id === activeExecution.workflowId);
+    if (!targetWorkflow) return;
+    handleStartExecution({
+      triggerType: activeExecution.triggerType,
+      input: activeExecution.input,
+    });
+  }
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-5 sm:p-6 lg:p-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -382,15 +669,32 @@ export default function WorkflowsPage() {
             Workflow Pipelines
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-fm-text-muted">
-            Create and manage your workflow configurations, triggers, and execution states.
+            Create, trigger, monitor, and inspect node-by-node execution pipelines in real time.
           </p>
         </div>
-        <Button onClick={openCreateDialog} className="w-full sm:w-auto">
-          <Plus size={18} />
-          Create workflow
-        </Button>
+        <div className="flex items-center gap-2.5">
+          {Object.keys(recentExecutions).length > 0 && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                const latest = Object.values(recentExecutions)[0];
+                if (latest) setActiveExecution(latest);
+              }}
+              className="text-brand-mint border-brand-emerald/30"
+            >
+              <Layers size={16} />
+              Recent Execution
+            </Button>
+          )}
+          <Button onClick={openCreateDialog} className="w-full sm:w-auto">
+            <Plus size={18} />
+            Create workflow
+          </Button>
+        </div>
       </header>
 
+      {/* Filter / Search Bar */}
       <section className="rounded-2xl border border-border-default bg-bg-card p-4 sm:p-5">
         <div className="flex flex-col gap-3 md:flex-row">
           <label className="relative min-w-0 flex-1">
@@ -488,7 +792,7 @@ export default function WorkflowsPage() {
                 setSearch('');
                 setStatusFilter('all');
               }}
-              className="mt-4 text-sm font-medium text-brand-emerald hover:text-brand-mint"
+              className="mt-4 text-sm font-medium text-brand-emerald hover:text-brand-mint cursor-pointer"
             >
               Clear filters
             </button>
@@ -503,35 +807,72 @@ export default function WorkflowsPage() {
             </span>
             {isLoading && <span>Refreshing…</span>}
           </div>
+
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {filteredWorkflows.map((workflow) => {
               const isUpdating = updatingIds.has(workflow.id);
               const isDeleting = deletingIds.has(workflow.id);
+              const execution = recentExecutions[workflow.id];
+              const isRunning = execution?.status === 'RUNNING';
+
               return (
                 <article
                   key={workflow.id}
-                  className="flex min-w-0 flex-col rounded-2xl border border-border-default bg-bg-card p-5 transition-colors hover:border-border-hover sm:p-6"
+                  className="flex min-w-0 flex-col rounded-2xl border border-border-default bg-bg-card p-5 transition-colors hover:border-border-hover sm:p-6 relative group"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <h2 className="break-words text-base font-semibold text-fm-text-primary">
-                        {workflow.name}
-                      </h2>
-                      <span
-                        className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${statusStyles[workflow.status]}`}
-                      >
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h2 className="break-words text-base font-semibold text-fm-text-primary">
+                          {workflow.name}
+                        </h2>
+                        {/* Status badge */}
                         <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            workflow.status === 'active'
-                              ? 'bg-status-success'
-                              : workflow.status === 'inactive'
-                                ? 'bg-status-warning'
-                                : 'bg-fm-text-muted'
-                          }`}
-                        />
-                        {formatStatus(workflow.status)}
-                      </span>
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusStyles[workflow.status]}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              workflow.status === 'active'
+                                ? 'bg-status-success'
+                                : workflow.status === 'inactive'
+                                  ? 'bg-status-warning'
+                                  : 'bg-fm-text-muted'
+                            }`}
+                          />
+                          {formatStatus(workflow.status)}
+                        </span>
+                      </div>
+
+                      {/* Execution telemetry pill if run recently */}
+                      {execution && (
+                        <div className="mt-2 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setActiveExecution(execution)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium border transition-colors cursor-pointer ${
+                              execution.status === 'RUNNING'
+                                ? 'bg-brand-emerald/15 border-brand-emerald/40 text-brand-mint animate-pulse'
+                                : execution.status === 'COMPLETED'
+                                  ? 'bg-status-success/10 border-status-success/20 text-status-success hover:bg-status-success/20'
+                                  : execution.status === 'CANCELLED'
+                                    ? 'bg-status-warning/10 border-status-warning/20 text-status-warning hover:bg-status-warning/20'
+                                    : 'bg-status-error/10 border-status-error/20 text-status-error hover:bg-status-error/20'
+                            }`}
+                          >
+                            {execution.status === 'RUNNING' && <Loader2 size={12} className="animate-spin text-brand-emerald" />}
+                            {execution.status === 'COMPLETED' && <CheckCircle2 size={12} />}
+                            {execution.status === 'CANCELLED' && <Ban size={12} />}
+                            {execution.status === 'FAILED' && <AlertCircle size={12} />}
+                            <span>Run: {execution.status}</span>
+                            {execution.durationMs !== undefined && (
+                              <span className="text-[10px] opacity-75">({execution.durationMs}ms)</span>
+                            )}
+                            <span className="text-[10px] text-brand-mint underline ml-1">View</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
+
                     <label className="flex shrink-0 flex-col items-start gap-1 text-[11px] text-fm-text-muted">
                       <span>Status</span>
                       <select
@@ -555,7 +896,7 @@ export default function WorkflowsPage() {
                     </label>
                   </div>
 
-                  <p className="mt-4 min-h-10 whitespace-pre-wrap break-words text-sm leading-5 text-fm-text-muted">
+                  <p className="mt-3.5 min-h-10 whitespace-pre-wrap break-words text-sm leading-5 text-fm-text-muted">
                     {workflow.description?.trim() || 'No description provided.'}
                   </p>
 
@@ -563,7 +904,7 @@ export default function WorkflowsPage() {
                     <span className="inline-flex max-w-full items-center gap-1.5">
                       <Zap size={14} className="shrink-0 text-brand-emerald" />
                       <span className="truncate">
-                        {workflow.triggerType?.trim() || 'No trigger type'}
+                        {workflow.triggerType?.trim() || 'manual'}
                       </span>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
@@ -572,42 +913,70 @@ export default function WorkflowsPage() {
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <FileJson2 size={14} />
-                      {workflow.workflowDefinition?.trim() ? 'Definition added' : 'No definition'}
+                      {workflow.workflowDefinition?.trim() ? 'Definition added' : 'Default definition'}
                     </span>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => openWorkflowDialog('view', workflow)}
-                      disabled={isDeleting}
-                    >
-                      <Eye size={15} />
-                      View
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openWorkflowDialog('edit', workflow)}
-                      disabled={isDeleting}
-                    >
-                      <Pencil size={15} />
-                      Edit
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => void handleDelete(workflow)}
-                      disabled={isDeleting || isUpdating}
-                      className="text-status-error hover:bg-status-error/10 hover:text-status-error"
-                    >
-                      <Trash2 size={15} />
-                      {isDeleting ? 'Deleting…' : 'Delete'}
-                    </Button>
+                  {/* Actions Bar */}
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border-default/60">
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => handleOpenRunModal(workflow)}
+                        disabled={isRunning || isDeleting}
+                        className="bg-brand-emerald hover:bg-brand-emerald-hover text-white shadow-sm"
+                      >
+                        {isRunning ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} className="fill-white" />}
+                        {isRunning ? 'Running…' : 'Run'}
+                      </Button>
+
+                      {execution && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setActiveExecution(execution)}
+                        >
+                          <Layers size={14} />
+                          Results
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openWorkflowDialog('view', workflow)}
+                        disabled={isDeleting}
+                      >
+                        <Eye size={15} />
+                        View
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openWorkflowDialog('edit', workflow)}
+                        disabled={isDeleting}
+                      >
+                        <Pencil size={15} />
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void handleDelete(workflow)}
+                        disabled={isDeleting || isUpdating}
+                        className="text-status-error hover:bg-status-error/10 hover:text-status-error"
+                      >
+                        <Trash2 size={15} />
+                        {isDeleting ? 'Deleting…' : 'Delete'}
+                      </Button>
+                    </div>
                   </div>
                 </article>
               );
@@ -616,6 +985,7 @@ export default function WorkflowsPage() {
         </section>
       )}
 
+      {/* Workflow Edit / Create / View Dialog */}
       {dialogMode && (
         <WorkflowDialog
           mode={dialogMode}
@@ -626,6 +996,25 @@ export default function WorkflowsPage() {
           onChange={changeForm}
           onClose={closeDialog}
           onSubmit={(event) => void handleSubmit(event)}
+        />
+      )}
+
+      {/* Run Workflow Input Modal */}
+      {workflowToRun && (
+        <RunWorkflowModal
+          workflow={workflowToRun}
+          onClose={() => setWorkflowToRun(null)}
+          onRun={handleStartExecution}
+        />
+      )}
+
+      {/* Node-by-Node Execution Results & Live Progress Panel */}
+      {activeExecution && (
+        <ExecutionResultsPanel
+          execution={activeExecution}
+          onClose={() => setActiveExecution(null)}
+          onCancel={handleCancelExecution}
+          onRerun={handleRerunExecution}
         />
       )}
     </div>
