@@ -1,33 +1,33 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Activity,
   CheckCircle2,
   AlertCircle,
   RefreshCw,
   Server,
-  Cpu,
-  Database,
   Bot,
-  Zap,
   X,
   Copy,
   Check,
   Terminal,
+  Loader2,
+  Sparkles,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Button from '@/components/common/Button';
+import { checkFullSystemHealth, type SystemHealthState } from '@/services/healthService';
 
-interface ServiceHealth {
+interface ServiceHealthCard {
   id: string;
   name: string;
-  category: 'core' | 'ai' | 'database' | 'storage' | 'workers';
-  status: 'OPERATIONAL' | 'DEGRADED' | 'DOWN';
-  uptime: string;
-  latencyMs: number;
-  memoryUsage: string;
-  cpuUsage: string;
+  category: 'core' | 'ai' | 'gemini';
+  status: 'OPERATIONAL' | 'DOWN';
+  latencyMs: number | null;
   version: string;
   details: string;
+  geminiReady?: boolean;
+  rawStatus: string;
+  error?: string;
 }
 
 interface FailureLog {
@@ -43,81 +43,6 @@ interface FailureLog {
   stackTrace: string;
   resolved: boolean;
 }
-
-const SERVICES: ServiceHealth[] = [
-  {
-    id: 'backend-core',
-    name: 'FlowEngine Core API',
-    category: 'core',
-    status: 'OPERATIONAL',
-    uptime: '99.98%',
-    latencyMs: 18,
-    memoryUsage: '482 MB / 2048 MB',
-    cpuUsage: '14%',
-    version: 'Spring Boot 3.4 / JDK 17',
-    details: 'JWT filter active, 8 connection pools open, actuator metrics healthy.',
-  },
-  {
-    id: 'ai-gateway',
-    name: 'FastAPI AI Agent Gateway',
-    category: 'ai',
-    status: 'OPERATIONAL',
-    uptime: '99.95%',
-    latencyMs: 24,
-    memoryUsage: '340 MB / 1024 MB',
-    cpuUsage: '9%',
-    version: 'Python 3.13 / Uvicorn',
-    details: 'Agent tool execution loop running, Gemini async clients warm.',
-  },
-  {
-    id: 'vector-db',
-    name: 'Vector Knowledge Store',
-    category: 'database',
-    status: 'OPERATIONAL',
-    uptime: '99.99%',
-    latencyMs: 12,
-    memoryUsage: '620 MB / 4096 MB',
-    cpuUsage: '8%',
-    version: 'ChromaDB v0.5.4',
-    details: 'Account-scoped collections indexed. Cosine distance query latency p95: 14ms.',
-  },
-  {
-    id: 'postgres',
-    name: 'PostgreSQL Relational DB',
-    category: 'database',
-    status: 'OPERATIONAL',
-    uptime: '100%',
-    latencyMs: 4,
-    memoryUsage: '890 MB / 4096 MB',
-    cpuUsage: '11%',
-    version: 'PostgreSQL 16.3',
-    details: 'HikariCP pool healthy. 14 tables verified, write IOPS nominal.',
-  },
-  {
-    id: 'event-workers',
-    name: 'Async Workflow Worker Mesh',
-    category: 'workers',
-    status: 'OPERATIONAL',
-    uptime: '99.97%',
-    latencyMs: 8,
-    memoryUsage: '280 MB / 1024 MB',
-    cpuUsage: '16%',
-    version: 'Worker Dispatcher v2.4',
-    details: '12 worker threads active, zero queue backlog, concurrent rate limit normal.',
-  },
-  {
-    id: 'gemini-service',
-    name: 'Gemini Cloud API Upstream',
-    category: 'ai',
-    status: 'OPERATIONAL',
-    uptime: '99.92%',
-    latencyMs: 380,
-    memoryUsage: 'Remote SaaS',
-    cpuUsage: '—',
-    version: 'Google Gemini 1.5 Pro / Flash',
-    details: 'Quota consumption: 14% daily budget. Zero 429 rate limits logged.',
-  },
-];
 
 const INITIAL_FAILURES: FailureLog[] = [
   {
@@ -171,25 +96,54 @@ const INITIAL_FAILURES: FailureLog[] = [
 ];
 
 export default function MonitoringPage() {
-  const [services, setServices] = useState<ServiceHealth[]>(SERVICES);
+  const [healthState, setHealthState] = useState<SystemHealthState | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [autoPoll, setAutoPoll] = useState(true);
   const [failures, setFailures] = useState<FailureLog[]>(INITIAL_FAILURES);
   const [selectedFailure, setSelectedFailure] = useState<FailureLog | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const pollIntervalRef = useRef<number | null>(null);
 
-  function handleRefresh() {
-    setIsRefreshing(true);
-    setTimeout(() => {
-      setServices((prev) =>
-        prev.map((s) => ({
-          ...s,
-          latencyMs: Math.max(3, s.latencyMs + Math.floor(Math.random() * 5 - 2)),
-        }))
-      );
+  const loadHealth = useCallback(async (isManual = false) => {
+    if (isManual) {
+      setIsRefreshing(true);
+    }
+    try {
+      const state = await checkFullSystemHealth();
+      setHealthState(state);
+      if (isManual) {
+        toast.success('Live health status updated.');
+      }
+    } catch {
+      if (isManual) {
+        toast.error('Failed to refresh system diagnostics.');
+      }
+    } finally {
+      setIsLoading(false);
       setIsRefreshing(false);
-      toast.success('System diagnostics refreshed. All clusters operational.');
-    }, 700);
-  }
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHealth(false);
+  }, [loadHealth]);
+
+  // Periodic polling every 15 seconds
+  useEffect(() => {
+    if (!autoPoll) {
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+      return;
+    }
+
+    pollIntervalRef.current = window.setInterval(() => {
+      void loadHealth(false);
+    }, 15000);
+
+    return () => {
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+    };
+  }, [autoPoll, loadHealth]);
 
   function handleResolve(id: string) {
     setFailures((prev) =>
@@ -207,6 +161,53 @@ export default function MonitoringPage() {
     setTimeout(() => setCopied(false), 1800);
   }
 
+  const backendOk = healthState?.backend.status === 'OPERATIONAL';
+  const aiOk = healthState?.aiGateway.status === 'OPERATIONAL';
+  const allSystemsOk = backendOk && aiOk;
+  const partialDegraded = (backendOk && !aiOk) || (!backendOk && aiOk);
+
+  const serviceCards: ServiceHealthCard[] = [
+    {
+      id: 'spring-backend',
+      name: 'Spring Boot Core API',
+      category: 'core',
+      status: healthState?.backend.status ?? 'DOWN',
+      latencyMs: healthState?.backend.latencyMs ?? null,
+      version: healthState?.backend.version ?? 'Spring Boot 3.4 / JDK 17',
+      rawStatus: healthState?.backend.rawStatus ?? 'unreachable',
+      error: healthState?.backend.error,
+      details: backendOk
+        ? 'Core REST gateway, authentication filters, and relational workflow orchestration verified.'
+        : 'Spring Boot service is unreachable or returned an unhealthy status.',
+    },
+    {
+      id: 'fastapi-ai',
+      name: 'FastAPI AI Gateway',
+      category: 'ai',
+      status: healthState?.aiGateway.status ?? 'DOWN',
+      latencyMs: healthState?.aiGateway.latencyMs ?? null,
+      version: healthState?.aiGateway.version ?? 'Python 3.13 / FastAPI',
+      rawStatus: healthState?.aiGateway.rawStatus ?? 'unreachable',
+      error: healthState?.aiGateway.error,
+      details: aiOk
+        ? 'AI gateway is online. Agent reasoning loop and RAG vector retrieval pipelines active.'
+        : 'Python FastAPI AI microservice is offline or unreachable.',
+    },
+    {
+      id: 'gemini-upstream',
+      name: 'Gemini Model Inference',
+      category: 'gemini',
+      status: healthState?.aiGateway.geminiConfigured ? 'OPERATIONAL' : 'DOWN',
+      latencyMs: healthState?.aiGateway.latencyMs ?? null,
+      version: 'Google Gemini 1.5 Pro / Flash',
+      rawStatus: healthState?.aiGateway.geminiConfigured ? 'configured' : 'not_configured',
+      geminiReady: healthState?.aiGateway.geminiConfigured,
+      details: healthState?.aiGateway.geminiConfigured
+        ? 'GEMINI_API_KEY verified in environment. Ready for prompt inference and tool execution.'
+        : 'GEMINI_API_KEY is not configured in the AI service environment. LLM calls will fail or fall back.',
+    },
+  ];
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-5 sm:p-6 lg:p-8">
       {/* Header */}
@@ -219,19 +220,38 @@ export default function MonitoringPage() {
             <p className="text-sm font-medium text-brand-emerald">System Operations</p>
           </div>
           <h1 className="mt-1 text-2xl font-bold text-fm-text-primary sm:text-3xl tracking-tight">
-            Cluster Health & Monitoring
+            Microservice Health & Monitoring
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-fm-text-muted">
-            Live infrastructure diagnostics, worker telemetry, microservice health, and node-level failure forensics.
+            Live telemetry from Spring Boot <code className="text-brand-mint">GET /api/health</code> and FastAPI <code className="text-brand-mint">GET /ai/health</code>.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Polling Toggle */}
+          <button
+            type="button"
+            onClick={() => setAutoPoll(!autoPoll)}
+            className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+              autoPoll
+                ? 'border-brand-emerald/30 bg-brand-emerald/10 text-brand-mint'
+                : 'border-border-default bg-bg-card text-fm-text-muted hover:text-fm-text-primary'
+            }`}
+            title="Toggle 15-second automatic polling"
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                autoPoll ? 'bg-status-success animate-pulse' : 'bg-fm-text-muted'
+              }`}
+            />
+            {autoPoll ? 'Auto-Polling (15s)' : 'Polling Paused'}
+          </button>
+
           <Button
             type="button"
             variant="secondary"
             size="sm"
-            onClick={handleRefresh}
+            onClick={() => void loadHealth(true)}
             disabled={isRefreshing}
           >
             <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} />
@@ -241,105 +261,199 @@ export default function MonitoringPage() {
       </header>
 
       {/* Cluster Overview Banner */}
-      <section className="rounded-2xl border border-brand-emerald/30 bg-gradient-to-r from-brand-emerald/15 via-bg-card to-bg-card p-5 shadow-lg">
+      <section
+        className={`rounded-2xl border p-5 shadow-lg transition-colors ${
+          isLoading
+            ? 'border-border-default bg-bg-card'
+            : allSystemsOk
+            ? 'border-brand-emerald/30 bg-gradient-to-r from-brand-emerald/15 via-bg-card to-bg-card'
+            : partialDegraded
+            ? 'border-status-warning/40 bg-gradient-to-r from-status-warning/15 via-bg-card to-bg-card'
+            : 'border-status-error/40 bg-gradient-to-r from-status-error/15 via-bg-card to-bg-card'
+        }`}
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <span className="relative flex h-3.5 w-3.5 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-status-success opacity-75" />
-              <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-status-success" />
-            </span>
+            {isLoading ? (
+              <Loader2 size={24} className="animate-spin text-brand-emerald" />
+            ) : (
+              <span className="relative flex h-3.5 w-3.5 shrink-0">
+                <span
+                  className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                    allSystemsOk
+                      ? 'bg-status-success'
+                      : partialDegraded
+                      ? 'bg-status-warning'
+                      : 'bg-status-error'
+                  }`}
+                />
+                <span
+                  className={`relative inline-flex rounded-full h-3.5 w-3.5 ${
+                    allSystemsOk
+                      ? 'bg-status-success'
+                      : partialDegraded
+                      ? 'bg-status-warning'
+                      : 'bg-status-error'
+                  }`}
+                />
+              </span>
+            )}
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-fm-text-primary">
-                  All Systems Fully Operational
+                  {isLoading
+                    ? 'Probing Microservices…'
+                    : allSystemsOk
+                    ? 'All Core Microservices Operational'
+                    : partialDegraded
+                    ? 'Degraded Performance Detected'
+                    : 'Service Disruption Encountered'}
                 </h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-brand-emerald/20 text-brand-mint border border-brand-emerald/30 uppercase">
-                  99.98% Uptime
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
+                    allSystemsOk
+                      ? 'bg-brand-emerald/20 text-brand-mint border border-brand-emerald/30'
+                      : partialDegraded
+                      ? 'bg-status-warning/20 text-status-warning border border-status-warning/30'
+                      : 'bg-status-error/20 text-status-error border border-status-error/30'
+                  }`}
+                >
+                  {isLoading ? 'Checking' : allSystemsOk ? 'Live' : 'Warning'}
                 </span>
               </div>
               <p className="text-xs text-fm-text-muted mt-0.5">
-                Zero critical service outages reported across primary worker pods and vector databases.
+                {healthState
+                  ? `Last verified at ${healthState.lastChecked}. Real endpoints probed over REST.`
+                  : 'Polling Spring Boot and FastAPI endpoints…'}
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-4 text-xs border-t md:border-t-0 md:border-l border-border-default pt-3 md:pt-0 md:pl-6 shrink-0">
             <div>
-              <span className="text-fm-text-muted block text-[11px]">Avg API Latency</span>
-              <span className="font-mono text-sm font-bold text-brand-mint">21ms</span>
+              <span className="text-fm-text-muted block text-[11px]">Backend API</span>
+              <span
+                className={`font-mono text-sm font-bold ${
+                  backendOk ? 'text-brand-mint' : 'text-status-error'
+                }`}
+              >
+                {backendOk ? `${healthState?.backend.latencyMs ?? 0}ms` : 'Down'}
+              </span>
             </div>
             <div>
-              <span className="text-fm-text-muted block text-[11px]">Worker Mesh</span>
-              <span className="font-mono text-sm font-bold text-fm-text-primary">12/12 Live</span>
+              <span className="text-fm-text-muted block text-[11px]">AI Gateway</span>
+              <span
+                className={`font-mono text-sm font-bold ${
+                  aiOk ? 'text-brand-mint' : 'text-status-error'
+                }`}
+              >
+                {aiOk ? `${healthState?.aiGateway.latencyMs ?? 0}ms` : 'Down'}
+              </span>
             </div>
             <div>
-              <span className="text-fm-text-muted block text-[11px]">Error Rate (24h)</span>
-              <span className="font-mono text-sm font-bold text-status-success">0.08%</span>
+              <span className="text-fm-text-muted block text-[11px]">Gemini Ready</span>
+              <span
+                className={`font-mono text-sm font-bold ${
+                  healthState?.aiGateway.geminiConfigured
+                    ? 'text-status-success'
+                    : 'text-status-warning'
+                }`}
+              >
+                {healthState?.aiGateway.geminiConfigured ? 'Ready' : 'Not Configured'}
+              </span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Infrastructure Health Grid */}
+      {/* Microservice Diagnostics Grid */}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-fm-text-muted">
-          Microservices & Storage Health
+          Active Microservice Health
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {services.map((svc) => (
-            <div
-              key={svc.id}
-              className="rounded-2xl border border-border-default bg-bg-card p-5 hover:border-border-hover transition-all flex flex-col justify-between space-y-4"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-bg-elevated text-brand-mint">
-                      {svc.category === 'core' && <Server size={16} />}
-                      {svc.category === 'ai' && <Bot size={16} />}
-                      {svc.category === 'database' && <Database size={16} />}
-                      {svc.category === 'workers' && <Zap size={16} />}
-                      {svc.category === 'storage' && <Cpu size={16} />}
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-bold text-fm-text-primary leading-tight">
-                        {svc.name}
-                      </h3>
-                      <p className="text-[11px] font-mono text-fm-text-muted mt-0.5">
-                        {svc.version}
-                      </p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {serviceCards.map((svc) => {
+            const isOperational = svc.status === 'OPERATIONAL';
+
+            return (
+              <div
+                key={svc.id}
+                className="rounded-2xl border border-border-default bg-bg-card p-5 hover:border-border-hover transition-all flex flex-col justify-between space-y-4 shadow-sm"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-bg-elevated text-brand-mint">
+                        {svc.category === 'core' && <Server size={16} />}
+                        {svc.category === 'ai' && <Bot size={16} />}
+                        {svc.category === 'gemini' && <Sparkles size={16} />}
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-bold text-fm-text-primary leading-tight">
+                          {svc.name}
+                        </h3>
+                        <p className="text-[11px] font-mono text-fm-text-muted mt-0.5">
+                          {svc.version}
+                        </p>
+                      </div>
                     </div>
+
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                        isOperational
+                          ? 'bg-status-success/15 border border-status-success/30 text-status-success'
+                          : 'bg-status-error/15 border border-status-error/30 text-status-error'
+                      }`}
+                    >
+                      {isOperational ? (
+                        <>
+                          <CheckCircle2 size={12} />
+                          Active
+                        </>
+                      ) : (
+                        <>
+                          <AlertCircle size={12} />
+                          {svc.rawStatus === 'not_configured' ? 'Not Configured' : 'Offline'}
+                        </>
+                      )}
+                    </span>
                   </div>
 
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-status-success/15 border border-status-success/30 text-status-success">
-                    <CheckCircle2 size={12} />
-                    Active
-                  </span>
+                  <p className="text-xs text-fm-text-muted leading-relaxed">
+                    {svc.details}
+                  </p>
+
+                  {svc.error && (
+                    <div className="mt-2.5 rounded-lg border border-status-error/30 bg-status-error/10 p-2 text-[11px] font-mono text-status-error">
+                      {svc.error}
+                    </div>
+                  )}
                 </div>
 
-                <p className="text-xs text-fm-text-muted leading-relaxed">
-                  {svc.details}
-                </p>
-              </div>
-
-              {/* Resource Metrics */}
-              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-border-default/70 text-xs font-mono">
-                <div>
-                  <span className="text-[10px] text-fm-text-muted block">Ping</span>
-                  <span className="text-brand-mint font-semibold">{svc.latencyMs}ms</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-fm-text-muted block">CPU</span>
-                  <span className="text-fm-text-primary">{svc.cpuUsage}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-fm-text-muted block">Memory</span>
-                  <span className="text-fm-text-primary truncate">{svc.memoryUsage.split('/')[0]}</span>
+                {/* Resource Metrics */}
+                <div className="grid grid-cols-3 gap-2 pt-3 border-t border-border-default/70 text-xs font-mono">
+                  <div>
+                    <span className="text-[10px] text-fm-text-muted block">Ping</span>
+                    <span className="text-brand-mint font-semibold">
+                      {svc.latencyMs !== null ? `${svc.latencyMs}ms` : '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-fm-text-muted block">CPU</span>
+                    <span className="text-fm-text-muted text-[11px]">Unavailable*</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-fm-text-muted block">Memory</span>
+                    <span className="text-fm-text-muted text-[11px]">Unavailable*</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
+        <p className="text-[11px] text-fm-text-muted italic">
+          * Note: Node OS metrics (CPU / RAM) are unavailable without OS daemon telemetry agents. Ping latency and service readiness are measured directly against live REST APIs.
+        </p>
       </section>
 
       {/* Node-Level Failure Logs & Diagnostics */}
