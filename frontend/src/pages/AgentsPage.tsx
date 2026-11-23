@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   useMemo,
+  useCallback,
   type FormEvent,
 } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -39,19 +40,17 @@ import {
   type AgentToolName,
   type SourceReference,
 } from '@/services/ai';
+import {
+  fetchAgents,
+  createAgent,
+  updateAgent,
+  deleteAgent as apiDeleteAgent,
+  getAgentErrorMessage,
+  type AgentModel,
+} from '@/services/agentService';
 import { useAuthStore } from '@/store/authStore';
 
-export interface AgentProfile {
-  id: string;
-  name: string;
-  description: string;
-  instructions: string;
-  tools: AgentToolName[];
-  isCustom: boolean;
-  model: string;
-  status: 'active' | 'idle' | 'testing';
-  temperature: number;
-}
+export type AgentProfile = AgentModel;
 
 interface AgentMessage {
   id: string;
@@ -117,100 +116,11 @@ const MODEL_OPTIONS = [
   },
 ];
 
-const DEFAULT_AGENTS: AgentProfile[] = [
-  {
-    id: 'flowmind-copilot',
-    name: 'FlowMind Copilot',
-    description: 'A versatile assistant for multi-modal document research and workflow orchestration.',
-    instructions:
-      'Use document sources when the request depends on uploaded knowledge. Use workflow information only to answer questions about my workflows.',
-    tools: [
-      'knowledge_search',
-      'document_analysis',
-      'workflow_information',
-    ],
-    isCustom: false,
-    model: 'gemini-1.5-pro',
-    status: 'active',
-    temperature: 0.3,
-  },
-  {
-    id: 'knowledge-analyst',
-    name: 'Knowledge Analyst',
-    description: 'Research and synthesize your indexed documents with citations and chunk grounding.',
-    instructions:
-      'Prefer document analysis for summaries and explanations. Ground document claims in the retrieved sources and include citations.',
-    tools: ['knowledge_search', 'document_analysis'],
-    isCustom: false,
-    model: 'gemini-1.5-pro',
-    status: 'active',
-    temperature: 0.2,
-  },
-  {
-    id: 'workflow-advisor',
-    name: 'Workflow Advisor',
-    description: 'Inspect and optimize execution parameters, triggers, and workflow status definitions.',
-    instructions:
-      'Use workflow information to answer questions about workflow names, descriptions, triggers, and statuses. Do not claim to change or run workflows.',
-    tools: ['workflow_information'],
-    isCustom: false,
-    model: 'gemini-1.5-flash',
-    status: 'active',
-    temperature: 0.4,
-  },
-];
-
 const QUICK_PROMPTS = [
   'Summarize my indexed documents',
   'What workflows are currently configured?',
   'Explain key insights from my uploaded files',
 ];
-
-function isAgentToolName(value: unknown): value is AgentToolName {
-  return TOOL_OPTIONS.some((option) => option.id === value);
-}
-
-function isAgentProfile(value: unknown): value is AgentProfile {
-  if (!value || typeof value !== 'object') return false;
-  const profile = value as Record<string, unknown>;
-  return (
-    typeof profile.id === 'string' &&
-    typeof profile.name === 'string' &&
-    typeof profile.description === 'string' &&
-    typeof profile.instructions === 'string' &&
-    typeof profile.isCustom === 'boolean' &&
-    Array.isArray(profile.tools) &&
-    profile.tools.every(isAgentToolName)
-  );
-}
-
-function copyDefaultAgents(): AgentProfile[] {
-  return DEFAULT_AGENTS.map((agent) => ({ ...agent, tools: [...agent.tools] }));
-}
-
-function agentStorageKey(userId: string): string {
-  return `flowmind-agent-configs:${userId}`;
-}
-
-function readAgentProfiles(userId: string): AgentProfile[] {
-  const stored = localStorage.getItem(agentStorageKey(userId));
-  if (stored === null) return copyDefaultAgents();
-
-  try {
-    const parsed: unknown = JSON.parse(stored);
-    if (!Array.isArray(parsed) || !parsed.every(isAgentProfile)) {
-      return copyDefaultAgents();
-    }
-    return parsed.map((agent) => ({
-      ...agent,
-      model: agent.model || 'gemini-1.5-pro',
-      status: agent.status || 'active',
-      temperature: agent.temperature ?? 0.3,
-    }));
-  } catch {
-    return copyDefaultAgents();
-  }
-}
 
 function toolTitle(toolName: string): string {
   return TOOL_OPTIONS.find((option) => option.id === toolName)?.title ?? toolName;
@@ -224,28 +134,31 @@ function AgentConfigDialog({
 }: {
   initialAgent: AgentProfile | null;
   onClose: () => void;
-  onSave: (agent: AgentProfile) => boolean;
+  onSave: (agent: AgentProfile) => Promise<boolean>;
 }) {
   const [name, setName] = useState(initialAgent?.name ?? '');
   const [description, setDescription] = useState(initialAgent?.description ?? '');
   const [instructions, setInstructions] = useState(initialAgent?.instructions ?? '');
   const [model, setModel] = useState(initialAgent?.model ?? 'gemini-1.5-pro');
-  const [status, setStatus] = useState<'active' | 'idle' | 'testing'>(initialAgent?.status ?? 'active');
+  const [status, setStatus] = useState<'active' | 'idle' | 'testing'>(
+    initialAgent?.status ?? 'active',
+  );
   const [temperature, setTemperature] = useState(initialAgent?.temperature ?? 0.3);
   const [tools, setTools] = useState<AgentToolName[]>(
-    initialAgent?.tools ?? ['knowledge_search', 'document_analysis']
+    initialAgent?.tools ?? ['knowledge_search', 'document_analysis'],
   );
   const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   function toggleTool(toolName: AgentToolName) {
     setTools((current) =>
       current.includes(toolName)
         ? current.filter((item) => item !== toolName)
-        : [...current, toolName]
+        : [...current, toolName],
     );
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
       setFormError('Agent name is required.');
@@ -256,25 +169,31 @@ function AgentConfigDialog({
       return;
     }
 
-    const saved = onSave({
-      id: initialAgent?.id ?? `agent_${Date.now().toString(36)}`,
-      name: name.trim(),
-      description: description.trim(),
-      instructions: instructions.trim(),
-      tools,
-      model,
-      status,
-      temperature,
-      isCustom: initialAgent?.isCustom ?? true,
-    });
-    if (saved) onClose();
+    setIsSubmitting(true);
+    setFormError('');
+    try {
+      const saved = await onSave({
+        id: initialAgent?.id ?? '',
+        name: name.trim(),
+        description: description.trim(),
+        instructions: instructions.trim(),
+        tools,
+        model,
+        status,
+        temperature,
+        isCustom: true,
+      });
+      if (saved) onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-sm"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !isSubmitting) onClose();
       }}
     >
       <motion.section
@@ -285,7 +204,7 @@ function AgentConfigDialog({
         exit={{ opacity: 0, y: 12, scale: 0.98 }}
         className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border-default bg-bg-card shadow-2xl"
       >
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={(e) => void handleSubmit(e)}>
           <div className="flex items-start justify-between gap-4 border-b border-border-default px-6 py-5">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-brand-emerald">
@@ -301,6 +220,7 @@ function AgentConfigDialog({
             <button
               type="button"
               onClick={onClose}
+              disabled={isSubmitting}
               className="rounded-lg p-2 text-fm-text-muted hover:bg-bg-elevated hover:text-fm-text-primary transition-colors cursor-pointer"
             >
               <X size={18} />
@@ -332,7 +252,7 @@ function AgentConfigDialog({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   maxLength={240}
-                  placeholder="What task does this agent solve?"
+                  placeholder="e.g. Reviews files against SOC-2 controls"
                   className="w-full rounded-xl border border-border-default bg-bg-input px-3.5 py-2.5 text-sm text-fm-text-primary outline-none transition placeholder:text-fm-text-muted focus:border-brand-emerald"
                 />
               </label>
@@ -340,103 +260,106 @@ function AgentConfigDialog({
 
             {/* Model Selection */}
             <div>
-              <span className="mb-2 block text-xs font-semibold text-fm-text-secondary flex items-center gap-1.5">
-                <Cpu size={14} className="text-brand-emerald" />
-                Underlying AI Model
+              <label className="mb-2 block text-xs font-semibold text-fm-text-secondary">
+                Inference & Reasoning Model
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {MODEL_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setModel(opt.id)}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      model === opt.id
+                        ? 'border-brand-emerald bg-brand-emerald/15 shadow-sm'
+                        : 'border-border-default bg-bg-input hover:border-border-hover'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-fm-text-primary flex items-center gap-1.5">
+                        <Cpu size={14} className="text-brand-emerald" />
+                        {opt.name}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-fm-text-muted">{opt.tag}</p>
+                    <span className="mt-2 inline-block px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-bg-elevated text-brand-mint border border-border-default">
+                      {opt.badge}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Instructions Prompt */}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label
+                  htmlFor="agent-instructions"
+                  className="text-xs font-semibold text-fm-text-secondary"
+                >
+                  System Instructions & Persona
+                </label>
+                <span className="text-[10px] text-fm-text-muted">
+                  {instructions.length}/4000
+                </span>
+              </div>
+              <textarea
+                id="agent-instructions"
+                rows={4}
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+                maxLength={4000}
+                placeholder="Direct the agent on tool usage, reasoning style, and output requirements..."
+                className="w-full rounded-xl border border-border-default bg-bg-input px-3.5 py-2.5 font-mono text-xs text-fm-text-primary outline-none transition placeholder:text-fm-text-muted focus:border-brand-emerald"
+              />
+            </div>
+
+            {/* Enabled Tool Permissions */}
+            <div>
+              <span className="mb-2 block text-xs font-semibold text-fm-text-secondary">
+                Enabled Tools & Access Grants
               </span>
               <div className="grid gap-2 sm:grid-cols-3">
-                {MODEL_OPTIONS.map((m) => {
-                  const selected = model === m.id;
+                {TOOL_OPTIONS.map((tool) => {
+                  const enabled = tools.includes(tool.id);
+                  const Icon = tool.icon;
                   return (
                     <button
-                      key={m.id}
+                      key={tool.id}
                       type="button"
-                      onClick={() => setModel(m.id)}
-                      className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
-                        selected
-                          ? 'border-brand-emerald bg-brand-emerald/15 shadow-sm'
-                          : 'border-border-default bg-bg-input hover:border-border-hover'
+                      onClick={() => toggleTool(tool.id)}
+                      className={`flex flex-col justify-between p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        enabled
+                          ? 'border-brand-emerald/50 bg-brand-emerald/10 shadow-sm'
+                          : 'border-border-default bg-bg-input opacity-70 hover:opacity-100 hover:border-border-hover'
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold text-fm-text-primary">{m.name}</span>
-                        {selected && <Check size={13} className="text-brand-mint" />}
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <Icon size={16} className={enabled ? 'text-brand-mint' : 'text-fm-text-muted'} />
+                          <span
+                            className={`h-4 w-4 rounded flex items-center justify-center text-[10px] border ${
+                              enabled
+                                ? 'bg-brand-emerald border-brand-emerald text-white'
+                                : 'border-border-default bg-bg-elevated'
+                            }`}
+                          >
+                            {enabled && <Check size={11} />}
+                          </span>
+                        </div>
+                        <p className="text-xs font-semibold text-fm-text-primary">{tool.title}</p>
+                        <p className="mt-1 text-[10px] leading-relaxed text-fm-text-muted">
+                          {tool.description}
+                        </p>
                       </div>
-                      <p className="text-[10px] text-fm-text-muted leading-tight">{m.tag}</p>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* System Directives / Instructions */}
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-fm-text-secondary">
-                System Instructions & Prompt Directives
-              </span>
-              <textarea
-                value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
-                maxLength={4000}
-                rows={4}
-                placeholder="Direct how the agent should think, format responses, and use tools..."
-                className="w-full resize-y rounded-xl border border-border-default bg-bg-input px-3.5 py-2.5 text-xs font-mono leading-relaxed text-fm-text-primary outline-none transition placeholder:text-fm-text-muted focus:border-brand-emerald"
-              />
-              <span className="mt-1 block text-right text-[10px] text-fm-text-muted">
-                {instructions.length}/4000
-              </span>
-            </label>
-
-            {/* Tool Permissions */}
-            <fieldset>
-              <legend className="mb-2 text-xs font-semibold text-fm-text-secondary flex items-center gap-1.5">
-                <Layers size={14} className="text-brand-mint" />
-                Enabled Agent Tool Permissions
-              </legend>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {TOOL_OPTIONS.map(({ id, title, description: detail, icon: Icon }) => {
-                  const checked = tools.includes(id);
-                  return (
-                    <label
-                      key={id}
-                      className={`flex cursor-pointer gap-2.5 rounded-xl border p-3 transition select-none ${
-                        checked
-                          ? 'border-brand-emerald bg-brand-emerald/10'
-                          : 'border-border-default bg-bg-input hover:border-border-hover'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleTool(id)}
-                        className="sr-only"
-                      />
-                      <span
-                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                          checked
-                            ? 'bg-brand-emerald/20 text-brand-mint'
-                            : 'bg-bg-elevated text-fm-text-muted'
-                        }`}
-                      >
-                        <Icon size={14} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between text-xs font-semibold text-fm-text-primary">
-                          {title}
-                          {checked && <Check size={12} className="text-brand-mint" />}
-                        </span>
-                        <span className="mt-0.5 block text-[10px] text-fm-text-muted leading-tight">
-                          {detail}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            {/* Status & Temperature */}
-            <div className="grid grid-cols-2 gap-4 pt-1">
+            {/* Status & Creativity Temperature */}
+            <div className="grid gap-4 sm:grid-cols-2 pt-2 border-t border-border-default">
               <div>
                 <label className="block text-xs font-semibold text-fm-text-secondary mb-1.5">
                   Deployment Status
@@ -446,27 +369,29 @@ function AgentConfigDialog({
                   onChange={(e) => setStatus(e.target.value as 'active' | 'idle' | 'testing')}
                   className="w-full rounded-xl border border-border-default bg-bg-input px-3 py-2 text-xs text-fm-text-primary outline-none focus:border-brand-emerald cursor-pointer"
                 >
-                  <option value="active">Active (Available)</option>
+                  <option value="active">Active (Available for Workflows)</option>
+                  <option value="idle">Inactive (Paused)</option>
                   <option value="testing">Testing (Experimental)</option>
-                  <option value="idle">Idle (Paused)</option>
                 </select>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-semibold text-fm-text-secondary">
-                    Creativity (Temperature)
+                    Sampling Temperature
                   </label>
-                  <span className="font-mono text-xs text-brand-mint font-bold">{temperature}</span>
+                  <span className="font-mono text-xs text-brand-mint font-semibold">
+                    {temperature}
+                  </span>
                 </div>
                 <input
                   type="range"
-                  min="0"
-                  max="1"
-                  step="0.1"
+                  min="0.0"
+                  max="1.0"
+                  step="0.05"
                   value={temperature}
                   onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                  className="w-full accent-[#10B981] cursor-pointer"
+                  className="w-full accent-brand-emerald cursor-pointer"
                 />
               </div>
             </div>
@@ -479,12 +404,12 @@ function AgentConfigDialog({
           </div>
 
           <div className="flex justify-end gap-2.5 border-t border-border-default px-6 py-4">
-            <Button type="button" variant="secondary" onClick={onClose}>
+            <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
               Cancel
             </Button>
-            <Button type="submit">
+            <Button type="submit" isLoading={isSubmitting} disabled={isSubmitting}>
               <Check size={15} />
-              Save Agent
+              {isSubmitting ? 'Saving…' : 'Save Agent'}
             </Button>
           </div>
         </form>
@@ -511,7 +436,7 @@ function SourceCitations({ sources }: { sources: SourceReference[] }) {
       <ul className="space-y-1.5">
         {sources.map((source) => {
           const relevance = Math.round(
-            Math.max(0, Math.min(1, source.relevance_score)) * 100
+            Math.max(0, Math.min(1, source.relevance_score)) * 100,
           );
           return (
             <li
@@ -546,7 +471,7 @@ function AgentResultDetails({
   result: NonNullable<AgentMessage['result']>;
 }) {
   const knowledgeToolUsed = result.tools_executed.some(
-    ({ name }) => name === 'knowledge_search' || name === 'document_analysis'
+    ({ name }) => name === 'knowledge_search' || name === 'document_analysis',
   );
   return (
     <div className="mt-3 space-y-2.5">
@@ -560,25 +485,32 @@ function AgentResultDetails({
                 {result.execution_steps.length} steps
               </span>
             </span>
-            <span className="text-fm-text-muted transition group-open:rotate-90">›</span>
+            <span className="text-[10px] text-fm-text-muted group-open:rotate-180 transition-transform">
+              ▼
+            </span>
           </summary>
-          <ol className="space-y-1.5 border-t border-border-default/60 px-3.5 py-2.5">
+          <ol className="divide-y divide-border-default/70 border-t border-border-default/70">
             {result.execution_steps.map((step, index) => (
               <li
-                key={`${step.node}-${step.tool_name ?? 'node'}-${index}`}
-                className="flex items-start gap-2.5 text-[11px] leading-relaxed"
+                key={`${step.node}-${index}`}
+                className="flex items-start gap-3 px-3.5 py-2.5 text-xs"
               >
-                <span className="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-brand-emerald/20 text-brand-mint">
-                  <Check size={9} />
+                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-brand-emerald/20 text-[10px] font-mono text-brand-mint">
+                  {index + 1}
                 </span>
-                <span className="min-w-0 flex-1 text-fm-text-muted">
-                  {step.node === 'tool' && step.tool_name
-                    ? `${toolTitle(step.tool_name)} · ${step.description}`
-                    : step.description}
-                </span>
-                <span className="shrink-0 text-[9px] uppercase tracking-wide font-mono text-brand-mint">
-                  {step.status}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-fm-text-primary capitalize">
+                      {step.node} node
+                    </span>
+                    {step.tool_name && (
+                      <span className="rounded bg-bg-elevated px-1.5 py-0.5 text-[10px] font-mono text-brand-mint">
+                        {step.tool_name}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-fm-text-muted">{step.description}</p>
+                </div>
               </li>
             ))}
           </ol>
@@ -586,17 +518,25 @@ function AgentResultDetails({
       )}
 
       {result.tools_executed.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {result.tools_executed.map((tool, index) => (
-            <span
-              key={`${tool.name}-${index}`}
-              title={tool.query}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-bg-elevated px-2.5 py-0.5 text-[10px] font-mono text-brand-mint"
-            >
-              <Check size={10} className="text-brand-emerald" />
-              {toolTitle(tool.name)}
-            </span>
-          ))}
+        <div className="rounded-xl border border-border-default bg-bg-secondary/60 p-3">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-fm-text-muted">
+            Tools Executed ({result.tools_executed.length})
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {result.tools_executed.map((tool, index) => (
+              <div
+                key={`${tool.name}-${index}`}
+                className="rounded-lg border border-border-default bg-bg-primary/70 px-2.5 py-1.5 text-xs"
+              >
+                <span className="font-semibold text-brand-mint">{tool.name}</span>
+                {tool.query && (
+                  <span className="text-fm-text-muted truncate max-w-xs block text-[10px]">
+                    Query: "{tool.query}"
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -622,8 +562,10 @@ export default function AgentsPage() {
 }
 
 function AgentWorkspace({ userId }: { userId: string }) {
-  const [agents, setAgents] = useState<AgentProfile[]>(() => readAgentProfiles(userId));
-  const [selectedAgentId, setSelectedAgentId] = useState<string>(() => agents[0]?.id || DEFAULT_AGENTS[0].id);
+  const [agents, setAgents] = useState<AgentProfile[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [selectedAgentId, setSelectedAgentId] = useState<string>('');
   const knowledgeBaseId = getUserKnowledgeBaseId(userId);
 
   // Active view mode: 'chat' for interactive test panel, 'grid' for all agents overview
@@ -646,6 +588,32 @@ function AgentWorkspace({ userId }: { userId: string }) {
   const [configOpen, setConfigOpen] = useState(false);
   const [editingAgentId, setEditingAgentId] = useState<string | null>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
+
+  const loadAgents = useCallback(async (preferredId?: string) => {
+    setIsLoading(true);
+    setLoadError('');
+    try {
+      const data = await fetchAgents();
+      setAgents(data);
+      if (preferredId && data.some((a) => a.id === preferredId)) {
+        setSelectedAgentId(preferredId);
+      } else if (data.length > 0) {
+        setSelectedAgentId((current) =>
+          current && data.some((a) => a.id === current) ? current : data[0].id,
+        );
+      } else {
+        setSelectedAgentId('');
+      }
+    } catch (err) {
+      setLoadError(getAgentErrorMessage(err, 'Could not load AI agents from server.'));
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAgents();
+  }, [loadAgents]);
 
   useEffect(() => {
     conversationRef.current?.scrollTo({
@@ -670,9 +638,11 @@ function AgentWorkspace({ userId }: { userId: string }) {
         agent.model.toLowerCase().includes(q);
 
       const matchType =
-        typeFilter === 'all' ||
-        (typeFilter === 'custom' && agent.isCustom) ||
-        (typeFilter === 'builtin' && !agent.isCustom);
+        typeFilter === 'all'
+          ? true
+          : typeFilter === 'custom'
+          ? agent.isCustom
+          : !agent.isCustom;
 
       const matchModel = modelFilter === 'all' || agent.model === modelFilter;
 
@@ -681,7 +651,6 @@ function AgentWorkspace({ userId }: { userId: string }) {
   }, [agents, search, typeFilter, modelFilter]);
 
   function resetConversation() {
-    if (isExecuting) return;
     setMessages([]);
     setDraft('');
     setError('');
@@ -695,47 +664,60 @@ function AgentWorkspace({ userId }: { userId: string }) {
     resetConversation();
   }
 
-  function persistProfiles(nextAgents: AgentProfile[]): boolean {
+  async function saveAgent(agent: AgentProfile): Promise<boolean> {
+    const isEdit = Boolean(editingAgentId);
     try {
-      localStorage.setItem(agentStorageKey(userId), JSON.stringify(nextAgents));
-    } catch {
-      toast.error('Agent configuration could not be saved in browser storage.');
+      let saved: AgentProfile;
+      if (isEdit && editingAgentId) {
+        saved = await updateAgent(editingAgentId, {
+          name: agent.name,
+          description: agent.description,
+          instructions: agent.instructions,
+          tools: agent.tools,
+          status: agent.status,
+        });
+        toast.success(`Agent "${saved.name}" updated successfully.`);
+      } else {
+        saved = await createAgent({
+          name: agent.name,
+          description: agent.description,
+          instructions: agent.instructions,
+          tools: agent.tools,
+          status: agent.status,
+        });
+        toast.success(`Agent "${saved.name}" created successfully.`);
+      }
+      await loadAgents(saved.id);
+      resetConversation();
+      return true;
+    } catch (err) {
+      toast.error(getAgentErrorMessage(err, 'Failed to save agent profile.'));
       return false;
     }
-    setAgents(nextAgents);
-    return true;
   }
 
-  function saveAgent(agent: AgentProfile): boolean {
-    const existing = agents.some((item) => item.id === agent.id);
-    const nextAgents = existing
-      ? agents.map((item) => (item.id === agent.id ? agent : item))
-      : [...agents, agent];
-    if (!persistProfiles(nextAgents)) return false;
-
-    setSelectedAgentId(agent.id);
-    resetConversation();
-    toast.success(existing ? 'Agent updated.' : 'Agent created.');
-    return true;
-  }
-
-  function deleteAgent(agentId: string) {
+  async function deleteAgent(agentId: string) {
     const target = agents.find((a) => a.id === agentId);
-    if (!target?.isCustom || isExecuting) return;
+    if (!target || isExecuting) return;
     if (!window.confirm(`Delete "${target.name}"? This action cannot be undone.`)) return;
 
-    const nextAgents = agents.filter((a) => a.id !== agentId);
-    if (!persistProfiles(nextAgents)) return;
-    setSelectedAgentId(nextAgents[0]?.id ?? DEFAULT_AGENTS[0].id);
-    resetConversation();
-    toast.success('Agent deleted.');
+    try {
+      await apiDeleteAgent(agentId);
+      toast.success(`Agent "${target.name}" deleted.`);
+      const remaining = agents.filter((a) => a.id !== agentId);
+      setAgents(remaining);
+      setSelectedAgentId(remaining[0]?.id ?? '');
+      resetConversation();
+    } catch (err) {
+      toast.error(getAgentErrorMessage(err, 'Could not delete agent.'));
+    }
   }
 
   async function runAgent(
     message: string,
     history: AgentChatTurn[],
     agent: AgentProfile,
-    currentSessionId: string
+    currentSessionId: string,
   ) {
     setIsExecuting(true);
     setError('');
@@ -748,14 +730,14 @@ function AgentWorkspace({ userId }: { userId: string }) {
         instructions: agent.instructions,
         session_id: currentSessionId,
         ...(agent.tools.some(
-          (toolName) =>
-            toolName === 'knowledge_search' || toolName === 'document_analysis'
+          (tool) => tool === 'knowledge_search' || tool === 'document_analysis',
         )
           ? { knowledge_base_id: knowledgeBaseId }
           : {}),
         enabled_tools: agent.tools,
         history,
       });
+
       setMessages((current) => [
         ...current,
         {
@@ -770,9 +752,11 @@ function AgentWorkspace({ userId }: { userId: string }) {
         },
       ]);
     } catch (requestError) {
-      setError(
-        getAIErrorMessage(requestError, 'The agent could not complete this request.')
+      const parsedError = getAIErrorMessage(
+        requestError,
+        'Agent execution failed. Check system instruction constraints or model quotas.',
       );
+      setError(parsedError);
       setRetryContext({
         message,
         history,
@@ -784,13 +768,15 @@ function AgentWorkspace({ userId }: { userId: string }) {
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const message = draft.trim();
     if (!message || !selectedAgent || isExecuting) return;
+
     const history = messages
       .slice(-40)
       .map(({ role, content }) => ({ role, content }));
+
     setMessages((current) => [
       ...current,
       { id: crypto.randomUUID(), role: 'user', content: message },
@@ -805,7 +791,7 @@ function AgentWorkspace({ userId }: { userId: string }) {
       retryContext.message,
       retryContext.history,
       retryContext.agent,
-      retryContext.sessionId
+      retryContext.sessionId,
     );
   }
 
@@ -885,412 +871,483 @@ function AgentWorkspace({ userId }: { userId: string }) {
         </div>
       </header>
 
-      {/* VIEW MODE 1: Interactive Chat / Test Panel */}
-      {viewMode === 'chat' && (
-        <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]">
-          {/* Left Agent Picker Sidebar */}
-          <aside className="rounded-2xl border border-border-default bg-bg-card p-4 space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-border-default">
-              <span className="text-xs font-bold text-fm-text-primary">Configured Agents</span>
-              <span className="text-[10px] font-mono text-brand-mint bg-brand-emerald/10 px-2 py-0.5 rounded border border-brand-emerald/20">
-                {agents.length} Ready
-              </span>
-            </div>
-
-            <div className="space-y-1.5 overflow-y-auto max-h-[620px]">
-              {agents.map((agent) => {
-                const active = selectedAgent?.id === agent.id;
-                return (
-                  <button
-                    key={agent.id}
-                    type="button"
-                    onClick={() => selectAgent(agent.id)}
-                    disabled={isExecuting}
-                    className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
-                      active
-                        ? 'border-brand-emerald bg-brand-emerald/15 shadow-sm'
-                        : 'border-transparent bg-transparent hover:border-border-default hover:bg-bg-elevated/40'
-                    }`}
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <span
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                          active
-                            ? 'bg-brand-emerald text-white'
-                            : 'bg-bg-elevated text-fm-text-muted'
-                        }`}
-                      >
-                        <Bot size={16} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="truncate text-xs font-bold text-fm-text-primary">
-                            {agent.name}
-                          </span>
-                          {agent.isCustom && (
-                            <span className="rounded bg-bg-elevated px-1.5 py-0.5 text-[8px] uppercase font-mono text-brand-mint border border-border-default">
-                              Custom
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 line-clamp-1 text-[11px] text-fm-text-muted">
-                          {agent.description}
-                        </p>
-                        <div className="mt-1.5 flex items-center gap-2 text-[10px] font-mono text-fm-text-muted">
-                          <span className="text-brand-mint">{agent.model.split('-').slice(1).join(' ')}</span>
-                          <span>•</span>
-                          <span>{agent.tools.length} tools</span>
-                        </div>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
-
-          {/* Right Interactive Chat Playground */}
-          <main className="flex min-h-[580px] min-w-0 flex-col overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-sm xl:min-h-[660px]">
-            {/* Chat Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default px-5 py-3.5 bg-bg-card">
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-emerald/15 text-brand-mint">
-                  <Sparkles size={18} />
-                </span>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-bold text-fm-text-primary">
-                      {selectedAgent?.name}
-                    </h2>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-status-success/30 bg-status-success/15 px-2 py-0.5 text-[9px] font-mono font-semibold text-status-success">
-                      <span className="h-1.5 w-1.5 rounded-full bg-status-success" />
-                      Active
-                    </span>
-                    <span className="text-[10px] font-mono text-brand-mint px-2 py-0.5 rounded bg-bg-elevated border border-border-default">
-                      {selectedAgent?.model}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-fm-text-muted truncate max-w-md mt-0.5">
-                    {selectedAgent?.description}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    if (!selectedAgent) return;
-                    setEditingAgentId(selectedAgent.id);
-                    setConfigOpen(true);
-                  }}
-                  disabled={isExecuting}
-                >
-                  <Settings2 size={13} />
-                  Configure
-                </Button>
-                {selectedAgent?.isCustom && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => deleteAgent(selectedAgent.id)}
-                    disabled={isExecuting}
-                    className="text-status-error hover:bg-status-error/15 hover:text-status-error"
-                  >
-                    <Trash2 size={13} />
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {/* Conversation Messages */}
-            <div
-              ref={conversationRef}
-              className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5"
-            >
-              {messages.length === 0 ? (
-                <div className="flex h-full min-h-64 flex-col items-center justify-center text-center p-6">
-                  <div className="w-14 h-14 rounded-2xl bg-brand-emerald/10 border border-brand-emerald/20 flex items-center justify-center text-brand-mint mb-3">
-                    <Bot size={26} />
-                  </div>
-                  <h3 className="text-base font-bold text-fm-text-primary">
-                    Test {selectedAgent?.name}
-                  </h3>
-                  <p className="mt-1 text-xs text-fm-text-muted max-w-md leading-relaxed">
-                    Ask questions grounded in your uploaded documents or inspect workflow telemetry.
-                  </p>
-
-                  <div className="mt-5 flex flex-wrap justify-center gap-2 max-w-lg">
-                    {QUICK_PROMPTS.map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        onClick={() => sendQuickPrompt(prompt)}
-                        className="rounded-xl border border-border-default bg-bg-elevated/70 px-3 py-1.5 text-xs text-fm-text-secondary hover:border-brand-emerald hover:text-brand-mint transition-colors cursor-pointer"
-                      >
-                        {prompt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <AnimatePresence initial={false}>
-                  {messages.map((message) => (
-                    <motion.div
-                      key={message.id}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className={`flex gap-3 ${
-                        message.role === 'user' ? 'justify-end' : 'justify-start'
-                      }`}
-                    >
-                      {message.role === 'assistant' && (
-                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-emerald/15 text-brand-mint border border-brand-emerald/25">
-                          <Bot size={14} />
-                        </span>
-                      )}
-
-                      <div
-                        className={`min-w-0 max-w-[85%] rounded-2xl p-4 text-xs leading-relaxed ${
-                          message.role === 'user'
-                            ? 'bg-brand-emerald/20 text-fm-text-primary border border-brand-emerald/30'
-                            : 'border border-border-default bg-bg-secondary/70 text-fm-text-secondary'
-                        }`}
-                      >
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-fm-text-muted mb-1">
-                          {message.role === 'user' ? 'You' : selectedAgent?.name}
-                        </p>
-                        <p className="whitespace-pre-wrap break-words">{message.content}</p>
-
-                        {message.role === 'assistant' && message.result && (
-                          <AgentResultDetails result={message.result} />
-                        )}
-                      </div>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              )}
-
-              {isExecuting && (
-                <div className="flex items-center gap-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-emerald/15 text-brand-mint">
-                    <Loader2 size={14} className="animate-spin" />
-                  </span>
-                  <span className="text-xs text-fm-text-muted rounded-xl bg-bg-elevated px-3 py-2 border border-border-default">
-                    {selectedAgent?.name} is synthesizing reasoning…
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Error Banner */}
-            {error && (
-              <div className="mx-4 mb-2 flex items-center justify-between rounded-xl border border-status-error/30 bg-status-error/10 p-3 text-xs text-status-error">
-                <span className="flex items-center gap-1.5">
-                  <AlertCircle size={15} /> {error}
-                </span>
-                {retryContext && (
-                  <button
-                    type="button"
-                    onClick={retryLastRequest}
-                    className="flex items-center gap-1 font-semibold underline"
-                  >
-                    <RotateCcw size={12} /> Retry
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Chat Input Box */}
-            <form onSubmit={handleSubmit} className="border-t border-border-default p-4 bg-bg-card">
-              <div className="flex items-end gap-2 rounded-xl border border-border-default bg-bg-input p-2 focus-within:border-brand-emerald">
-                <textarea
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      e.currentTarget.form?.requestSubmit();
-                    }
-                  }}
-                  rows={2}
-                  placeholder={`Message ${selectedAgent?.name}… (Shift+Enter for newline)`}
-                  disabled={isExecuting}
-                  className="max-h-32 min-h-10 flex-1 resize-y bg-transparent px-2 py-1.5 text-xs text-fm-text-primary outline-none placeholder:text-fm-text-muted"
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={!draft.trim() || isExecuting}
-                  isLoading={isExecuting}
-                  className="h-9 w-9 shrink-0 !p-0"
-                >
-                  <Send size={15} />
-                </Button>
-              </div>
-            </form>
-          </main>
+      {/* Loading, Error and Empty States */}
+      {isLoading ? (
+        <div className="flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-border-default bg-bg-card p-12 text-center">
+          <Loader2 size={32} className="animate-spin text-brand-emerald mb-3" />
+          <h3 className="text-base font-semibold text-fm-text-primary">Loading AI agents…</h3>
+          <p className="mt-1 text-xs text-fm-text-muted">Fetching configured agents from backend service</p>
         </div>
-      )}
+      ) : loadError ? (
+        <div className="flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-status-error/30 bg-bg-card p-12 text-center">
+          <AlertCircle size={32} className="text-status-error mb-3" />
+          <h3 className="text-base font-semibold text-fm-text-primary">Failed to load agents</h3>
+          <p className="mt-1 text-xs text-status-error max-w-md">{loadError}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadAgents()}
+            className="mt-4"
+          >
+            <RotateCcw size={14} />
+            Retry
+          </Button>
+        </div>
+      ) : agents.length === 0 ? (
+        <div className="flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-dashed border-border-default bg-bg-card/50 p-12 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border-default bg-bg-elevated text-brand-mint mb-3">
+            <Bot size={28} />
+          </div>
+          <h3 className="text-base font-semibold text-fm-text-primary">No AI Agents configured yet</h3>
+          <p className="mt-1 max-w-sm text-xs text-fm-text-muted">
+            Configure an autonomous agent with custom tools and instructions to begin orchestrating workflows.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setEditingAgentId(null);
+              setConfigOpen(true);
+            }}
+            className="mt-4"
+          >
+            <Plus size={15} />
+            Create First Agent
+          </Button>
+        </div>
+      ) : (
+        <>
+          {/* VIEW MODE 1: Interactive Chat / Test Panel */}
+          {viewMode === 'chat' && (
+            <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]">
+              {/* Left Agent Picker Sidebar */}
+              <aside className="rounded-2xl border border-border-default bg-bg-card p-4 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-border-default">
+                  <span className="text-xs font-bold text-fm-text-primary">Configured Agents</span>
+                  <span className="text-[10px] font-mono text-brand-mint bg-brand-emerald/10 px-2 py-0.5 rounded border border-brand-emerald/20">
+                    {agents.length} Ready
+                  </span>
+                </div>
 
-      {/* VIEW MODE 2: Premium Agent Cards Directory */}
-      {viewMode === 'grid' && (
-        <div className="space-y-6">
-          {/* Search & Filters Bar */}
-          <section className="rounded-2xl border border-border-default bg-bg-card p-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <div className="relative">
-                <Search
-                  size={16}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fm-text-muted"
-                />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search agents by name, directive, or model..."
-                  className="w-full rounded-xl border border-border-default bg-bg-input py-2 pl-9 pr-4 text-xs text-fm-text-primary outline-none focus:border-brand-emerald"
-                />
-              </div>
-
-              <div>
-                <select
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value as 'all' | 'builtin' | 'custom')}
-                  className="w-full rounded-xl border border-border-default bg-bg-input px-3.5 py-2 text-xs text-fm-text-primary outline-none focus:border-brand-emerald cursor-pointer"
-                >
-                  <option value="all">All Agent Categories</option>
-                  <option value="builtin">Built-In Copilots</option>
-                  <option value="custom">Custom Workspace Agents</option>
-                </select>
-              </div>
-
-              <div>
-                <select
-                  value={modelFilter}
-                  onChange={(e) => setModelFilter(e.target.value)}
-                  className="w-full rounded-xl border border-border-default bg-bg-input px-3.5 py-2 text-xs text-fm-text-primary outline-none focus:border-brand-emerald cursor-pointer"
-                >
-                  <option value="all">All Models</option>
-                  <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
-                  <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
-                  <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
-                </select>
-              </div>
-            </div>
-          </section>
-
-          {/* Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredAgents.map((agent) => {
-              const isSelected = selectedAgent?.id === agent.id;
-              return (
-                <div
-                  key={agent.id}
-                  className={`rounded-2xl border p-5 transition-all flex flex-col justify-between space-y-4 relative group ${
-                    isSelected
-                      ? 'border-brand-emerald bg-brand-emerald/[0.04] shadow-md'
-                      : 'border-border-default bg-bg-card hover:border-border-hover'
-                  }`}
-                >
-                  <div>
-                    {/* Header */}
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-emerald/15 text-brand-mint border border-brand-emerald/25">
-                          <Bot size={18} />
-                        </span>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <h3 className="text-sm font-bold text-fm-text-primary">{agent.name}</h3>
-                            {agent.isCustom && (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono uppercase bg-bg-elevated text-brand-mint border border-border-default">
-                                Custom
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] font-mono text-brand-mint">
-                            {agent.model}
-                          </span>
-                        </div>
-                      </div>
-
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-status-success/15 border border-status-success/30 text-status-success">
-                        <span className="h-1.5 w-1.5 rounded-full bg-status-success" />
-                        Active
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-fm-text-muted leading-relaxed line-clamp-2">
-                      {agent.description || 'Configured AI agent assistant.'}
-                    </p>
-
-                    {/* Enabled Tools */}
-                    <div className="mt-4 pt-3 border-t border-border-default/70">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-fm-text-muted mb-2">
-                        Tool Capabilities ({agent.tools.length})
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {agent.tools.map((t) => (
+                <div className="space-y-1.5 overflow-y-auto max-h-[620px]">
+                  {agents.map((agent) => {
+                    const active = selectedAgent?.id === agent.id;
+                    return (
+                      <button
+                        key={agent.id}
+                        type="button"
+                        onClick={() => selectAgent(agent.id)}
+                        disabled={isExecuting}
+                        className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                          active
+                            ? 'border-brand-emerald bg-brand-emerald/15 shadow-sm'
+                            : 'border-transparent bg-transparent hover:border-border-default hover:bg-bg-elevated/40'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5">
                           <span
-                            key={t}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-bg-elevated text-[10px] text-fm-text-secondary border border-border-default"
+                            className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                              active
+                                ? 'bg-brand-emerald text-white'
+                                : 'bg-bg-elevated text-fm-text-muted'
+                            }`}
                           >
-                            <Check size={10} className="text-brand-emerald" />
-                            {toolTitle(t)}
+                            <Bot size={16} />
                           </span>
-                        ))}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="truncate text-xs font-bold text-fm-text-primary">
+                                {agent.name}
+                              </span>
+                              {agent.isCustom && (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono uppercase bg-bg-elevated text-brand-mint border border-border-default">
+                                  Custom
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 line-clamp-1 text-[11px] text-fm-text-muted">
+                              {agent.description || agent.instructions}
+                            </p>
+                            <div className="mt-2 flex items-center gap-2 text-[10px] text-fm-text-muted font-mono">
+                              <span className="text-brand-mint">{agent.model.split('-').slice(1).join(' ')}</span>
+                              <span>•</span>
+                              <span>{agent.tools.length} tools</span>
+                            </div>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </aside>
+
+              {/* Right Interactive Chat Playground */}
+              <main className="flex min-h-[580px] min-w-0 flex-col overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-sm xl:min-h-[660px]">
+                {/* Chat Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default px-5 py-3.5 bg-bg-card">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-emerald/15 text-brand-mint">
+                      <Sparkles size={18} />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-sm font-bold text-fm-text-primary">
+                          {selectedAgent?.name}
+                        </h2>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-status-success/30 bg-status-success/15 px-2 py-0.5 text-[9px] font-mono font-semibold text-status-success">
+                          <span className="h-1.5 w-1.5 rounded-full bg-status-success" />
+                          Active
+                        </span>
+                        <span className="text-[10px] font-mono text-brand-mint px-2 py-0.5 rounded bg-bg-elevated border border-border-default">
+                          {selectedAgent?.model}
+                        </span>
                       </div>
+                      <p className="text-[11px] text-fm-text-muted truncate max-w-md mt-0.5">
+                        {selectedAgent?.description || 'Active AI assistant profile'}
+                      </p>
                     </div>
                   </div>
 
-                  {/* Actions Bar */}
-                  <div className="pt-3 border-t border-border-default flex items-center justify-between gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => {
-                        setSelectedAgentId(agent.id);
-                        setViewMode('chat');
-                      }}
-                      className="flex-1"
-                    >
-                      <Play size={13} className="fill-current" />
-                      Test Agent
-                    </Button>
-
+                  <div className="flex items-center gap-1.5">
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
                       onClick={() => {
-                        setEditingAgentId(agent.id);
+                        if (!selectedAgent) return;
+                        setEditingAgentId(selectedAgent.id);
                         setConfigOpen(true);
                       }}
+                      disabled={isExecuting}
                     >
-                      <Settings2 size={14} />
+                      <Settings2 size={13} />
+                      Configure
                     </Button>
-
-                    {agent.isCustom && (
+                    {selectedAgent && (
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => deleteAgent(agent.id)}
-                        className="text-status-error hover:bg-status-error/15"
+                        onClick={() => void deleteAgent(selectedAgent.id)}
+                        disabled={isExecuting}
+                        className="text-status-error hover:bg-status-error/10 hover:text-status-error"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={13} />
                       </Button>
                     )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+
+                {/* Chat Messages Log */}
+                <div
+                  ref={conversationRef}
+                  aria-label="Agent Conversation"
+                  aria-live="polite"
+                  className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6"
+                >
+                  {messages.length === 0 ? (
+                    <div className="flex h-full min-h-[300px] flex-col items-center justify-center text-center">
+                      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-brand-emerald/25 bg-brand-emerald/15 text-brand-mint shadow-inner">
+                        <Bot size={26} />
+                      </span>
+                      <h3 className="text-base font-bold text-fm-text-primary">
+                        Test & Prompt {selectedAgent?.name}
+                      </h3>
+                      <p className="mt-1.5 max-w-md text-xs leading-relaxed text-fm-text-muted">
+                        Verify tool resolution, retrieval accuracy, and reasoning quality in real time.
+                      </p>
+
+                      <div className="mt-5 flex flex-wrap justify-center gap-2 max-w-lg">
+                        {QUICK_PROMPTS.map((prompt) => (
+                          <button
+                            key={prompt}
+                            type="button"
+                            onClick={() => sendQuickPrompt(prompt)}
+                            disabled={isExecuting}
+                            className="rounded-xl border border-border-default bg-bg-elevated/50 px-3 py-1.5 text-xs text-fm-text-secondary hover:border-brand-emerald/50 hover:bg-bg-elevated hover:text-brand-mint transition cursor-pointer"
+                          >
+                            "{prompt}"
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <AnimatePresence initial={false}>
+                      {messages.map((message) => (
+                        <motion.article
+                          key={message.id}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className={`flex gap-3 ${
+                            message.role === 'user' ? 'justify-end' : 'justify-start'
+                          }`}
+                        >
+                          {message.role === 'assistant' && (
+                            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-brand-emerald/25 bg-brand-emerald/15 text-brand-mint">
+                              <Sparkles size={15} />
+                            </span>
+                          )}
+                          <div
+                            className={`min-w-0 max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[80%] ${
+                              message.role === 'user'
+                                ? 'rounded-br-sm border border-brand-emerald/30 bg-brand-emerald/20 text-fm-text-primary'
+                                : 'rounded-bl-sm border border-border-default bg-bg-secondary/70 text-fm-text-secondary'
+                            }`}
+                          >
+                            <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-fm-text-muted">
+                              {message.role === 'user' ? 'You' : selectedAgent?.name}
+                            </p>
+                            <p className="whitespace-pre-wrap break-words text-xs leading-relaxed sm:text-sm">
+                              {message.content}
+                            </p>
+                            {message.role === 'assistant' && message.result && (
+                              <AgentResultDetails result={message.result} />
+                            )}
+                          </div>
+                        </motion.article>
+                      ))}
+                    </AnimatePresence>
+                  )}
+
+                  {isExecuting && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="flex items-center gap-3 text-xs text-fm-text-muted"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-emerald/25 bg-brand-emerald/15 text-brand-mint">
+                        <Sparkles size={15} className="animate-pulse" />
+                      </span>
+                      <span className="flex items-center gap-2 rounded-xl border border-border-default bg-bg-secondary/70 px-4 py-2.5">
+                        Evaluating tool execution graph…
+                        <span className="h-2 w-2 rounded-full bg-brand-emerald animate-ping" />
+                      </span>
+                    </motion.div>
+                  )}
+                </div>
+
+                {/* Error Banner */}
+                {error && (
+                  <div
+                    role="alert"
+                    className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-xl border border-status-error/30 bg-status-error/10 px-4 py-2.5 text-xs text-status-error"
+                  >
+                    <span className="flex items-center gap-2">
+                      <AlertCircle size={15} className="shrink-0" />
+                      {error}
+                    </span>
+                    {retryContext && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={retryLastRequest}
+                        disabled={isExecuting}
+                      >
+                        <RotateCcw size={12} />
+                        Retry
+                      </Button>
+                    )}
+                  </div>
+                )}
+
+                {/* Chat Input Bar */}
+                <form
+                  onSubmit={(e) => void handleSendMessage(e)}
+                  className="border-t border-border-default p-3 sm:p-4 bg-bg-card"
+                >
+                  <div className="flex items-end gap-2 rounded-xl border border-border-default bg-bg-input p-2 transition focus-within:border-brand-emerald">
+                    <textarea
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          e.currentTarget.form?.requestSubmit();
+                        }
+                      }}
+                      rows={2}
+                      placeholder={`Message ${selectedAgent?.name}… (Enter to send, Shift+Enter for newline)`}
+                      disabled={isExecuting || !selectedAgent}
+                      className="max-h-36 min-h-11 flex-1 resize-y bg-transparent px-2 py-2 text-xs sm:text-sm text-fm-text-primary outline-none placeholder:text-fm-text-muted disabled:opacity-50"
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={!draft.trim() || isExecuting || !selectedAgent}
+                      isLoading={isExecuting}
+                      className="mb-0.5 h-10 w-10 shrink-0 !p-0"
+                    >
+                      {!isExecuting && <Send size={16} />}
+                    </Button>
+                  </div>
+                </form>
+              </main>
+            </div>
+          )}
+
+          {/* VIEW MODE 2: Full Agents Directory Grid */}
+          {viewMode === 'grid' && (
+            <div className="space-y-4">
+              {/* Search & Filters */}
+              <section className="rounded-2xl border border-border-default bg-bg-card p-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="relative lg:col-span-2">
+                    <Search
+                      size={15}
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fm-text-muted"
+                    />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search agents by name, description, or model..."
+                      className="w-full rounded-xl border border-border-default bg-bg-input py-2 pl-9 pr-3 text-xs text-fm-text-primary outline-none focus:border-brand-emerald"
+                    />
+                  </div>
+
+                  <div>
+                    <select
+                      value={typeFilter}
+                      onChange={(e) =>
+                        setTypeFilter(e.target.value as 'all' | 'builtin' | 'custom')
+                      }
+                      className="w-full rounded-xl border border-border-default bg-bg-input px-3.5 py-2 text-xs text-fm-text-primary outline-none focus:border-brand-emerald cursor-pointer"
+                    >
+                      <option value="all">All Types</option>
+                      <option value="custom">Custom Configured</option>
+                      <option value="builtin">System Built-in</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <select
+                      value={modelFilter}
+                      onChange={(e) => setModelFilter(e.target.value)}
+                      className="w-full rounded-xl border border-border-default bg-bg-input px-3.5 py-2 text-xs text-fm-text-primary outline-none focus:border-brand-emerald cursor-pointer"
+                    >
+                      <option value="all">All Models</option>
+                      <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+                      <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
+                      <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                    </select>
+                  </div>
+                </div>
+              </section>
+
+              {/* Cards Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredAgents.map((agent) => {
+                  const isSelected = selectedAgent?.id === agent.id;
+                  return (
+                    <div
+                      key={agent.id}
+                      className={`rounded-2xl border p-5 transition-all flex flex-col justify-between space-y-4 relative group ${
+                        isSelected
+                          ? 'border-brand-emerald bg-brand-emerald/[0.04] shadow-md'
+                          : 'border-border-default bg-bg-card hover:border-border-hover'
+                      }`}
+                    >
+                      <div>
+                        {/* Header */}
+                        <div className="flex items-start justify-between gap-3 mb-3">
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-emerald/15 text-brand-mint border border-brand-emerald/25">
+                              <Bot size={18} />
+                            </span>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <h3 className="text-sm font-bold text-fm-text-primary">
+                                  {agent.name}
+                                </h3>
+                                {agent.isCustom && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono uppercase bg-bg-elevated text-brand-mint border border-border-default">
+                                    Custom
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[10px] font-mono text-brand-mint">
+                                {agent.model}
+                              </span>
+                            </div>
+                          </div>
+
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-status-success/15 border border-status-success/30 text-status-success">
+                            <span className="h-1.5 w-1.5 rounded-full bg-status-success" />
+                            Active
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-fm-text-muted leading-relaxed line-clamp-2">
+                          {agent.description || agent.instructions || 'Configured AI agent assistant.'}
+                        </p>
+
+                        {/* Enabled Tools */}
+                        <div className="mt-4 pt-3 border-t border-border-default/70">
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-fm-text-muted mb-2">
+                            Tool Capabilities ({agent.tools.length})
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {agent.tools.map((t) => (
+                              <span
+                                key={t}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-bg-elevated text-[10px] text-fm-text-secondary border border-border-default"
+                              >
+                                <Check size={10} className="text-brand-emerald" />
+                                {toolTitle(t)}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Actions Bar */}
+                      <div className="pt-3 border-t border-border-default flex items-center justify-between gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedAgentId(agent.id);
+                            setViewMode('chat');
+                          }}
+                          className="flex-1"
+                        >
+                          <Play size={13} className="fill-current" />
+                          Test Agent
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setEditingAgentId(agent.id);
+                            setConfigOpen(true);
+                          }}
+                        >
+                          <Settings2 size={14} />
+                        </Button>
+
+                        {agent.isCustom && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void deleteAgent(agent.id)}
+                            className="text-status-error hover:bg-status-error/15"
+                          >
+                            <Trash2 size={14} />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {/* Agent Create / Edit Dialog Modal */}
