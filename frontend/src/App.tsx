@@ -21,6 +21,7 @@ import WorkflowsPage from '@/pages/WorkflowsPage';
 import ExecutionsPage from '@/pages/ExecutionsPage';
 import AnalyticsPage from '@/pages/AnalyticsPage';
 import MonitoringPage from '@/pages/MonitoringPage';
+import SettingsPage from '@/pages/SettingsPage';
 
 function AuthRedirect({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isInitialized } = useAuthStore();
@@ -71,7 +72,8 @@ export default function App() {
           <Route path="/executions" element={<ExecutionsPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/monitoring" element={<MonitoringPage />} />
-          <Route path="/settings" element={<ComingSoonPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/profile" element={<SettingsPage />} />
         </Route>
 
         {/* Fallback */}

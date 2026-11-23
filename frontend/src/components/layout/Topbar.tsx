@@ -14,7 +14,8 @@ const routeLabels: Record<string, string> = {
   '/executions': 'Execution History',
   '/analytics': 'Analytics',
   '/monitoring': 'System Monitoring',
-  '/settings': 'Settings',
+  '/settings': 'Settings & Governance',
+  '/profile': 'Profile & Settings',
 };
 
 export default function Topbar() {
