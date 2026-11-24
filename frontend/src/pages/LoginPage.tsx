@@ -21,7 +21,7 @@ export default function LoginPage() {
   function validate(): boolean {
     const nextErrors: Record<string, string> = {};
     if (!form.email.trim()) {
-      nextErrors.email = 'Email is required';
+      nextErrors.email = 'Email address is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
       nextErrors.email = 'Enter a valid email address';
     }
@@ -57,22 +57,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#070C16] text-[#0F172A] flex items-center justify-center p-4 sm:p-6 lg:p-8 selection:bg-[#F97316]/20 selection:text-white">
+    <div className="min-h-screen w-full bg-[#080D1A] flex items-center justify-center p-4 sm:p-6 lg:p-7 font-sans antialiased box-border">
       {/* 
-        Full viewport-balanced two-column grid matching reference image panel 1
-        Left (50%): Navy branded showcase with orange workflow artwork
-        Right (50%): Warm cream authentication card
+        Main Split-Screen Container:
+        - Two balanced columns (50% showcase / 50% authentication) on lg+
+        - Width: max-w-[1220px] w-full
+        - Min height: 680px, max height: 740px on desktop
+        - Clean rounded border radius with dark border
       */}
-      <div className="w-full max-w-[1240px] rounded-3xl border border-[#1E293B] bg-[#0A101D] shadow-[0_25px_70px_rgba(0,0,0,0.6)] overflow-hidden grid grid-cols-1 lg:grid-cols-2">
+      <div className="w-full max-w-[1220px] min-h-[640px] lg:h-[720px] rounded-2xl overflow-hidden border border-[#1E293B] bg-[#0A101D] shadow-[0_20px_60px_rgba(0,0,0,0.65)] grid grid-cols-1 lg:grid-cols-2">
         
         {/* ============================================================== */}
-        {/* LEFT COLUMN: Deep Navy Brand Showcase & Isometric Artwork */}
+        {/* LEFT SHOWCASE PANEL (Midnight Navy, Top Logo, Hero, 3D Art, Badges) */}
         {/* ============================================================== */}
-        <div className="bg-gradient-to-b from-[#0C1322] via-[#09101E] to-[#070B16] p-8 sm:p-10 lg:p-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[#1B273F] min-h-[580px] lg:min-h-[660px]">
+        <div className="relative bg-gradient-to-b from-[#0C1322] via-[#09101E] to-[#060A14] p-8 sm:p-10 lg:p-11 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[#1B273F] min-w-0">
           
-          {/* Top Branding Logo */}
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-[#EA580C] to-[#FB923C] flex items-center justify-center text-white shadow-[0_4px_16px_rgba(249,115,22,0.35)] shrink-0">
+          {/* Top Logo */}
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-[#EA580C] to-[#FB923C] flex items-center justify-center text-white shadow-[0_4px_14px_rgba(249,115,22,0.35)] shrink-0">
               <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 stroke-white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
               </svg>
@@ -82,33 +84,33 @@ export default function LoginPage() {
             </span>
           </div>
 
-          {/* Center Content: Headline + Subtitle + 3D Isometric Workflow Artwork */}
-          <div className="my-auto py-6 lg:py-4 max-w-lg">
+          {/* Center Showcase Section: Text + 3D Isometric Artwork */}
+          <div className="my-auto py-6 lg:py-2">
             <h1 className="text-3xl sm:text-4xl xl:text-[42px] font-extrabold text-white tracking-tight leading-[1.12]">
               Automate.<br />
               Orchestrate.<br />
               <span className="text-[#F97316]">Innovate.</span>
             </h1>
-            <p className="mt-3.5 text-sm text-[#94A3B8] leading-relaxed max-w-md">
+            <p className="mt-3 text-sm text-[#94A3B8] leading-relaxed max-w-sm">
               Build intelligent workflows, deploy AI agents and scale automation with FlowMind AI.
             </p>
 
             {/* Isometric 3D Layered Artwork (Reference Panel 1) */}
-            <div className="mt-8 relative w-full h-[180px] sm:h-[200px] flex items-center justify-center">
+            <div className="mt-7 w-full h-[180px] flex items-center justify-center">
               <div className="relative w-64 h-36 flex items-center justify-center">
-                {/* Layer 1: Dark Base Plinth */}
+                {/* Base Layer */}
                 <div 
-                  className="absolute w-56 h-28 rounded-2xl bg-gradient-to-br from-[#1E293B]/70 to-[#0F172A]/90 border border-[#334155]/60 shadow-2xl opacity-75"
+                  className="absolute w-52 h-26 rounded-2xl bg-gradient-to-br from-[#1E293B]/70 to-[#0F172A]/90 border border-[#334155]/60 shadow-2xl opacity-75"
                   style={{
-                    transform: 'perspective(600px) rotateX(25deg) rotateY(-8deg) rotateZ(-18deg) translateY(24px)',
+                    transform: 'perspective(500px) rotateX(24deg) rotateY(-8deg) rotateZ(-16deg) translateY(22px)',
                   }}
                 />
                 
-                {/* Layer 2: Neon Orange Circuit Card */}
+                {/* Neon Middle Layer */}
                 <div 
-                  className="absolute w-52 h-26 rounded-2xl bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#0A0F1D] border border-[#F97316]/60 shadow-[0_0_35px_rgba(249,115,22,0.35)] p-3 flex flex-col justify-between"
+                  className="absolute w-48 h-24 rounded-2xl bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#0A0F1D] border border-[#F97316]/60 shadow-[0_0_30px_rgba(249,115,22,0.32)] p-3 flex flex-col justify-between"
                   style={{
-                    transform: 'perspective(600px) rotateX(25deg) rotateY(-8deg) rotateZ(-18deg) translateY(6px)',
+                    transform: 'perspective(500px) rotateX(24deg) rotateY(-8deg) rotateZ(-16deg) translateY(6px)',
                   }}
                 >
                   <div className="flex items-center justify-between text-[10px] text-[#F97316] font-mono">
@@ -116,30 +118,28 @@ export default function LoginPage() {
                     <span className="h-1.5 w-1.5 rounded-full bg-[#F97316] animate-ping" />
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="h-1.5 w-20 bg-[#F97316]/20 rounded-full overflow-hidden">
+                    <div className="h-1.5 w-16 bg-[#F97316]/20 rounded-full overflow-hidden">
                       <div className="h-full w-3/4 bg-[#F97316] rounded-full" />
                     </div>
-                    <span className="text-[9px] font-mono font-medium text-[#FDBA74]">READY</span>
+                    <span className="text-[9px] font-mono font-medium text-[#FDBA74]">SYNCED</span>
                   </div>
                 </div>
 
-                {/* Layer 3: Top Floating Core Chip */}
+                {/* Floating Top Core Chip */}
                 <div 
-                  className="absolute w-24 h-16 rounded-xl bg-gradient-to-tr from-[#EA580C] to-[#FB923C] border border-white/40 shadow-[0_12px_32px_rgba(234,88,12,0.55)] flex items-center justify-center"
+                  className="absolute w-20 h-14 rounded-xl bg-gradient-to-tr from-[#EA580C] to-[#FB923C] border border-white/40 shadow-[0_10px_28px_rgba(234,88,12,0.5)] flex items-center justify-center"
                   style={{
-                    transform: 'perspective(600px) rotateX(25deg) rotateY(-8deg) rotateZ(-18deg) translateY(-18px)',
+                    transform: 'perspective(500px) rotateX(24deg) rotateY(-8deg) rotateZ(-16deg) translateY(-16px)',
                   }}
                 >
-                  <div className="text-white font-mono font-extrabold text-xl tracking-wider flex items-center gap-1 drop-shadow-md">
-                    <span>⚡</span>
-                  </div>
+                  <span className="text-white font-mono font-bold text-xl drop-shadow">⚡</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Bottom Feature Badges */}
-          <div className="pt-4 border-t border-[#1E293B] flex flex-wrap items-center gap-4 sm:gap-6 text-xs text-[#94A3B8]">
+          <div className="pt-4 border-t border-[#1E293B] flex flex-wrap items-center gap-4 text-xs text-[#94A3B8]">
             <div className="flex items-center gap-2">
               <Layers size={14} className="text-[#F97316] shrink-0" />
               <span className="font-medium text-[#CBD5E1]">Smart Workflows</span>
@@ -157,13 +157,13 @@ export default function LoginPage() {
         </div>
 
         {/* ============================================================== */}
-        {/* RIGHT COLUMN: Warm Cream Authentication Card */}
+        {/* RIGHT AUTHENTICATION PANEL (Warm Cream, Vertically & Horizontally Centered) */}
         {/* ============================================================== */}
-        <div className="bg-[#FAF8F5] p-8 sm:p-12 lg:p-14 flex flex-col justify-center min-h-[580px] lg:min-h-[660px]">
-          <div className="w-full max-w-[380px] mx-auto space-y-6">
+        <div className="bg-[#FAF8F5] p-6 sm:p-10 lg:p-12 flex items-center justify-center min-w-0">
+          <div className="w-full max-w-[420px] space-y-6">
             
             {/* Header Titles */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tracking-tight">
                 Welcome Back
               </h2>
@@ -186,9 +186,12 @@ export default function LoginPage() {
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               
-              {/* Work Email */}
-              <div>
-                <label htmlFor="login-email" className="sr-only">
+              {/* Work Email Group: Label ABOVE Input */}
+              <div className="space-y-1.5">
+                <label 
+                  htmlFor="login-email" 
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#475569] select-none"
+                >
                   Work Email
                 </label>
                 <div className="relative">
@@ -200,10 +203,10 @@ export default function LoginPage() {
                     type="email"
                     autoComplete="email"
                     autoFocus
-                    placeholder="Work Email"
+                    placeholder="name@company.com"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    className={`w-full rounded-xl border bg-white py-3 pl-10 pr-4 text-xs sm:text-sm text-[#0F172A] placeholder-[#94A3B8] outline-none transition-all duration-150 ${
+                    className={`w-full h-12 rounded-xl border bg-white pl-10 pr-4 text-sm text-[#0F172A] placeholder-[#94A3B8] outline-none transition-all duration-150 box-border ${
                       errors.email
                         ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-2 focus:ring-[#EF4444]/15'
                         : 'border-[#E2E8F0] hover:border-[#CBD5E1] focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/15'
@@ -215,9 +218,12 @@ export default function LoginPage() {
                 )}
               </div>
 
-              {/* Password */}
-              <div>
-                <label htmlFor="login-password" className="sr-only">
+              {/* Password Group: Label ABOVE Input */}
+              <div className="space-y-1.5">
+                <label 
+                  htmlFor="login-password" 
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#475569] select-none"
+                >
                   Password
                 </label>
                 <div className="relative">
@@ -228,10 +234,10 @@ export default function LoginPage() {
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
-                    placeholder="Password"
+                    placeholder="Enter your password"
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    className={`w-full rounded-xl border bg-white py-3 pl-10 pr-11 text-xs sm:text-sm text-[#0F172A] placeholder-[#94A3B8] outline-none transition-all duration-150 ${
+                    className={`w-full h-12 rounded-xl border bg-white pl-10 pr-11 text-sm text-[#0F172A] placeholder-[#94A3B8] outline-none transition-all duration-150 box-border ${
                       errors.password
                         ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-2 focus:ring-[#EF4444]/15'
                         : 'border-[#E2E8F0] hover:border-[#CBD5E1] focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/15'
@@ -252,14 +258,14 @@ export default function LoginPage() {
                 )}
               </div>
 
-              {/* Remember me & Forgot password */}
-              <div className="flex items-center justify-between text-xs pt-1">
+              {/* Remember me & Forgot password in one flex row */}
+              <div className="flex items-center justify-between text-xs pt-0.5">
                 <label className="flex items-center gap-2 text-[#64748B] cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-[#CBD5E1] text-[#F97316] focus:ring-[#F97316]/20 cursor-pointer accent-[#F97316]"
+                    className="h-4 w-4 rounded border-[#CBD5E1] text-[#F97316] focus:ring-[#F97316]/20 cursor-pointer accent-[#F97316]"
                   />
                   <span>Remember me</span>
                 </label>
@@ -269,18 +275,18 @@ export default function LoginPage() {
                     e.preventDefault();
                     navigate('/login');
                   }}
-                  className="text-xs font-medium text-[#64748B] hover:text-[#0F172A] transition-colors"
+                  className="text-xs font-semibold text-[#F97316] hover:text-[#EA580C] transition-colors"
                 >
                   Forgot password?
                 </a>
               </div>
 
-              {/* Orange Sign In Button */}
+              {/* Sign In Button: Full width, ~48px height */}
               <div className="pt-2">
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full rounded-xl bg-gradient-to-r from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white py-3 text-sm font-semibold tracking-wide shadow-[0_4px_14px_rgba(249,115,22,0.3)] hover:shadow-[0_6px_20px_rgba(249,115,22,0.4)] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="w-full h-12 rounded-xl bg-gradient-to-r from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white text-sm font-semibold tracking-wide shadow-[0_4px_14px_rgba(249,115,22,0.3)] hover:shadow-[0_6px_20px_rgba(249,115,22,0.4)] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {isLoading ? (
                     <span className="inline-block h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
@@ -298,10 +304,10 @@ export default function LoginPage() {
               </span>
             </div>
 
-            {/* Continue with Google */}
+            {/* Google Authentication Button */}
             <button
               type="button"
-              className="w-full rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#334155] py-2.5 px-4 text-xs font-semibold tracking-normal transition-colors flex items-center justify-center gap-2.5 shadow-2xs cursor-pointer"
+              className="w-full h-11 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#334155] px-4 text-xs font-semibold tracking-normal transition-colors flex items-center justify-center gap-2.5 shadow-2xs cursor-pointer box-border"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path
@@ -324,7 +330,7 @@ export default function LoginPage() {
               <span>Continue with Google</span>
             </button>
 
-            {/* Bottom Register Link */}
+            {/* Registration Link */}
             <div className="pt-1 text-center text-xs text-[#64748B]">
               <span>Don't have an account? </span>
               <Link
