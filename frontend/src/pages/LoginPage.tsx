@@ -57,79 +57,81 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#080D1A] flex items-center justify-center p-3 sm:p-6 lg:p-10 font-sans antialiased selection:bg-[#F97316]/20 selection:text-white">
-      {/* Outer Shell Container matching panel 1 */}
-      <div className="w-full max-w-[1240px] min-h-[660px] lg:h-[720px] rounded-3xl overflow-hidden border border-[#1E293B]/80 bg-[#0B1120] shadow-[0_25px_70px_rgba(0,0,0,0.55)] grid grid-cols-1 lg:grid-cols-12">
+    <div className="min-h-screen w-full bg-[#070C16] text-[#0F172A] flex items-center justify-center p-4 sm:p-6 lg:p-8 selection:bg-[#F97316]/20 selection:text-white">
+      {/* 
+        Full viewport-balanced two-column grid matching reference image panel 1
+        Left (50%): Navy branded showcase with orange workflow artwork
+        Right (50%): Warm cream authentication card
+      */}
+      <div className="w-full max-w-[1240px] rounded-3xl border border-[#1E293B] bg-[#0A101D] shadow-[0_25px_70px_rgba(0,0,0,0.6)] overflow-hidden grid grid-cols-1 lg:grid-cols-2">
         
         {/* ============================================================== */}
-        {/* LEFT COLUMN: Dark Navy Branded Showcase with Orange Workflow Artwork */}
+        {/* LEFT COLUMN: Deep Navy Brand Showcase & Isometric Artwork */}
         {/* ============================================================== */}
-        <div className="relative lg:col-span-6 xl:col-span-6 bg-gradient-to-b from-[#0B1222] via-[#080E1C] to-[#050914] p-8 sm:p-10 lg:p-12 flex flex-col justify-between overflow-hidden border-b lg:border-b-0 lg:border-r border-[#1B273F]">
-          {/* Subtle background ambient mesh */}
-          <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-            <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] bg-[#F97316]/10 rounded-full blur-[100px]" />
-            <div className="absolute -bottom-10 left-10 w-[300px] h-[300px] bg-[#3B82F6]/10 rounded-full blur-[120px]" />
-            <div 
-              className="absolute inset-0 opacity-[0.035]"
-              style={{
-                backgroundImage: 'radial-gradient(rgba(255,255,255,0.7) 1px, transparent 1px)',
-                backgroundSize: '24px 24px',
-              }}
-            />
-          </div>
-
-          {/* Top Brand Logo */}
-          <div className="relative z-10 flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-[#EA580C] to-[#FB923C] flex items-center justify-center text-white font-bold text-sm shadow-[0_4px_16px_rgba(249,115,22,0.35)]">
-              {/* Flow icon glyph */}
+        <div className="bg-gradient-to-b from-[#0C1322] via-[#09101E] to-[#070B16] p-8 sm:p-10 lg:p-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[#1B273F] min-h-[580px] lg:min-h-[660px]">
+          
+          {/* Top Branding Logo */}
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-[#EA580C] to-[#FB923C] flex items-center justify-center text-white shadow-[0_4px_16px_rgba(249,115,22,0.35)] shrink-0">
               <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 stroke-white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
               </svg>
             </div>
-            <span className="text-xl font-bold tracking-tight text-white font-sans">
+            <span className="text-xl font-bold tracking-tight text-white">
               FlowMind <span className="text-[#F97316]">AI</span>
             </span>
           </div>
 
-          {/* Headline & Concise Messaging */}
-          <div className="relative z-10 my-auto py-8 lg:py-0 max-w-md">
-            <h1 className="text-3xl sm:text-4xl xl:text-[44px] font-extrabold text-white tracking-tight leading-[1.12]">
+          {/* Center Content: Headline + Subtitle + 3D Isometric Workflow Artwork */}
+          <div className="my-auto py-6 lg:py-4 max-w-lg">
+            <h1 className="text-3xl sm:text-4xl xl:text-[42px] font-extrabold text-white tracking-tight leading-[1.12]">
               Automate.<br />
               Orchestrate.<br />
               <span className="text-[#F97316]">Innovate.</span>
             </h1>
-            <p className="mt-4 text-xs sm:text-sm text-[#94A3B8] leading-relaxed max-w-sm">
+            <p className="mt-3.5 text-sm text-[#94A3B8] leading-relaxed max-w-md">
               Build intelligent workflows, deploy AI agents and scale automation with FlowMind AI.
             </p>
 
-            {/* Isometric Orange Workflow Artwork (Ref panel 1) */}
-            <div className="mt-8 relative w-full h-[190px] flex items-center justify-center">
-              {/* 3D Stack / Isometric Layers */}
+            {/* Isometric 3D Layered Artwork (Reference Panel 1) */}
+            <div className="mt-8 relative w-full h-[180px] sm:h-[200px] flex items-center justify-center">
               <div className="relative w-64 h-36 flex items-center justify-center">
-                {/* Bottom Base Plane */}
-                <div className="absolute w-52 h-28 rounded-2xl bg-gradient-to-br from-[#1E293B]/60 to-[#0F172A]/80 border border-[#334155]/60 shadow-2xl transform -rotate-x-[25deg] rotate-y-[-10deg] rotate-z-[-20deg] translate-y-6 opacity-70" />
+                {/* Layer 1: Dark Base Plinth */}
+                <div 
+                  className="absolute w-56 h-28 rounded-2xl bg-gradient-to-br from-[#1E293B]/70 to-[#0F172A]/90 border border-[#334155]/60 shadow-2xl opacity-75"
+                  style={{
+                    transform: 'perspective(600px) rotateX(25deg) rotateY(-8deg) rotateZ(-18deg) translateY(24px)',
+                  }}
+                />
                 
-                {/* Middle Neon Glowing Layer */}
-                <div className="absolute w-48 h-26 rounded-2xl bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#0A0F1D] border border-[#F97316]/50 shadow-[0_0_35px_rgba(249,115,22,0.35)] transform -rotate-x-[25deg] rotate-y-[-10deg] rotate-z-[-20deg] translate-y-2 flex items-center justify-center">
-                  {/* Glowing orange circuit lines */}
-                  <div className="w-full h-full p-3 flex flex-col justify-between">
-                    <div className="flex items-center justify-between text-[10px] text-[#F97316] font-mono">
-                      <span>FLOW // 01</span>
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#F97316] animate-ping" />
+                {/* Layer 2: Neon Orange Circuit Card */}
+                <div 
+                  className="absolute w-52 h-26 rounded-2xl bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#0A0F1D] border border-[#F97316]/60 shadow-[0_0_35px_rgba(249,115,22,0.35)] p-3 flex flex-col justify-between"
+                  style={{
+                    transform: 'perspective(600px) rotateX(25deg) rotateY(-8deg) rotateZ(-18deg) translateY(6px)',
+                  }}
+                >
+                  <div className="flex items-center justify-between text-[10px] text-[#F97316] font-mono">
+                    <span className="font-semibold tracking-wider">FLOW ENGINE // 01</span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#F97316] animate-ping" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="h-1.5 w-20 bg-[#F97316]/20 rounded-full overflow-hidden">
+                      <div className="h-full w-3/4 bg-[#F97316] rounded-full" />
                     </div>
-                    <div className="flex items-center gap-2">
-                      <div className="h-2 w-16 bg-[#F97316]/30 rounded-full overflow-hidden">
-                        <div className="h-full w-2/3 bg-[#F97316] rounded-full" />
-                      </div>
-                      <span className="text-[9px] font-mono text-[#FDBA74]">SYNCED</span>
-                    </div>
+                    <span className="text-[9px] font-mono font-medium text-[#FDBA74]">READY</span>
                   </div>
                 </div>
 
-                {/* Top Floating Glass Chip */}
-                <div className="absolute w-28 h-20 rounded-xl bg-gradient-to-tr from-[#EA580C] to-[#FB923C] border border-white/30 shadow-[0_12px_30px_rgba(234,88,12,0.5)] transform -rotate-x-[25deg] rotate-y-[-10deg] rotate-z-[-20deg] -translate-y-5 flex items-center justify-center">
+                {/* Layer 3: Top Floating Core Chip */}
+                <div 
+                  className="absolute w-24 h-16 rounded-xl bg-gradient-to-tr from-[#EA580C] to-[#FB923C] border border-white/40 shadow-[0_12px_32px_rgba(234,88,12,0.55)] flex items-center justify-center"
+                  style={{
+                    transform: 'perspective(600px) rotateX(25deg) rotateY(-8deg) rotateZ(-18deg) translateY(-18px)',
+                  }}
+                >
                   <div className="text-white font-mono font-extrabold text-xl tracking-wider flex items-center gap-1 drop-shadow-md">
-                    <span className="text-2xl">⚡</span>
+                    <span>⚡</span>
                   </div>
                 </div>
               </div>
@@ -137,29 +139,30 @@ export default function LoginPage() {
           </div>
 
           {/* Bottom Feature Badges */}
-          <div className="relative z-10 pt-4 border-t border-[#1E293B]/70 flex flex-wrap items-center gap-4 sm:gap-6 text-xs text-[#94A3B8]">
+          <div className="pt-4 border-t border-[#1E293B] flex flex-wrap items-center gap-4 sm:gap-6 text-xs text-[#94A3B8]">
             <div className="flex items-center gap-2">
-              <Layers size={14} className="text-[#F97316]" />
+              <Layers size={14} className="text-[#F97316] shrink-0" />
               <span className="font-medium text-[#CBD5E1]">Smart Workflows</span>
             </div>
             <div className="flex items-center gap-2">
-              <Cpu size={14} className="text-[#38BDF8]" />
+              <Cpu size={14} className="text-[#38BDF8] shrink-0" />
               <span className="font-medium text-[#CBD5E1]">AI Agents</span>
             </div>
             <div className="flex items-center gap-2">
-              <ShieldCheck size={14} className="text-[#10B981]" />
+              <ShieldCheck size={14} className="text-[#10B981] shrink-0" />
               <span className="font-medium text-[#CBD5E1]">Enterprise Ready</span>
             </div>
           </div>
+
         </div>
 
         {/* ============================================================== */}
-        {/* RIGHT COLUMN: Warm Cream Login Form (Ref panel 1) */}
+        {/* RIGHT COLUMN: Warm Cream Authentication Card */}
         {/* ============================================================== */}
-        <div className="lg:col-span-6 xl:col-span-6 bg-[#FCFAF7] p-8 sm:p-12 lg:p-14 flex flex-col justify-center text-[#1E293B]">
-          <div className="w-full max-w-sm mx-auto space-y-6">
+        <div className="bg-[#FAF8F5] p-8 sm:p-12 lg:p-14 flex flex-col justify-center min-h-[580px] lg:min-h-[660px]">
+          <div className="w-full max-w-[380px] mx-auto space-y-6">
             
-            {/* Form Title & Subtitle */}
+            {/* Header Titles */}
             <div className="space-y-1.5">
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tracking-tight">
                 Welcome Back
@@ -180,15 +183,12 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Login Form */}
+            {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               
-              {/* Email Field with leading icon */}
+              {/* Work Email */}
               <div>
-                <label
-                  htmlFor="login-email"
-                  className="sr-only"
-                >
+                <label htmlFor="login-email" className="sr-only">
                   Work Email
                 </label>
                 <div className="relative">
@@ -215,12 +215,9 @@ export default function LoginPage() {
                 )}
               </div>
 
-              {/* Password Field with leading icon & trailing eye */}
+              {/* Password */}
               <div>
-                <label
-                  htmlFor="login-password"
-                  className="sr-only"
-                >
+                <label htmlFor="login-password" className="sr-only">
                   Password
                 </label>
                 <div className="relative">
@@ -255,7 +252,7 @@ export default function LoginPage() {
                 )}
               </div>
 
-              {/* Remember me & Forgot password row */}
+              {/* Remember me & Forgot password */}
               <div className="flex items-center justify-between text-xs pt-1">
                 <label className="flex items-center gap-2 text-[#64748B] cursor-pointer select-none">
                   <input
@@ -278,7 +275,7 @@ export default function LoginPage() {
                 </a>
               </div>
 
-              {/* Orange Sign In Button (Reference panel 1) */}
+              {/* Orange Sign In Button */}
               <div className="pt-2">
                 <button
                   type="submit"
@@ -293,20 +290,17 @@ export default function LoginPage() {
               </div>
             </form>
 
-            {/* Divider "or" */}
-            <div className="relative my-4 flex items-center justify-center">
+            {/* Divider */}
+            <div className="relative my-3 flex items-center justify-center">
               <div className="w-full border-t border-[#E2E8F0]" />
-              <span className="absolute bg-[#FCFAF7] px-3 text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
+              <span className="absolute bg-[#FAF8F5] px-3 text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
                 or
               </span>
             </div>
 
-            {/* Continue with Google button */}
+            {/* Continue with Google */}
             <button
               type="button"
-              onClick={() => {
-                // Keep UI feedback clean
-              }}
               className="w-full rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#334155] py-2.5 px-4 text-xs font-semibold tracking-normal transition-colors flex items-center justify-center gap-2.5 shadow-2xs cursor-pointer"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -331,7 +325,7 @@ export default function LoginPage() {
             </button>
 
             {/* Bottom Register Link */}
-            <div className="pt-2 text-center text-xs text-[#64748B]">
+            <div className="pt-1 text-center text-xs text-[#64748B]">
               <span>Don't have an account? </span>
               <Link
                 to="/register"
