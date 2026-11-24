@@ -2,54 +2,60 @@
 @import "tailwindcss";
 
 @theme {
-  /* Warm Ivory, Midnight Ink, Clean White Surfaces */
-  --color-bg-primary: #F4F1E9;
-  --color-bg-secondary: #ECE7DC;
+  /* Warm Cream, Midnight Navy, Clean White Surfaces */
+  --color-bg-primary: #F7F5F0;
+  --color-bg-secondary: #EFECE4;
   --color-bg-card: #FFFFFF;
-  --color-bg-elevated: #FAF8F4;
-  --color-bg-hover: #F0ECE2;
+  --color-bg-elevated: #FCFAF6;
+  --color-bg-hover: #F2EFE8;
   --color-bg-input: #FFFFFF;
 
-  /* Midnight Ink & Text System */
-  --color-midnight: #202633;
-  --color-fm-text-primary: #202633;
-  --color-fm-text-secondary: #566176;
-  --color-fm-text-muted: #8390A7;
+  /* Midnight Navy / Ink & Text System */
+  --color-midnight: #0B111E;
+  --color-midnight-card: #121A2B;
+  --color-midnight-border: #1E2B45;
+  --color-fm-text-primary: #0F172A;
+  --color-fm-text-secondary: #475569;
+  --color-fm-text-muted: #64748B;
 
-  /* Rich Cobalt Primary */
+  /* Burnt Orange Primary Accent */
+  --color-brand-orange: #F97316;
+  --color-brand-orange-hover: #EA580C;
+  --color-brand-orange-light: #FFF7ED;
+
+  /* Soft Lavender */
+  --color-brand-lavender: #A5B4FC;
+  --color-brand-lavender-light: #EEF2FF;
+
+  /* Muted Slate / Cobalt Secondary */
   --color-brand-cobalt: #3159C9;
   --color-brand-cobalt-hover: #2647A7;
   --color-brand-cobalt-light: #EEF2FD;
 
-  /* Tangerine Accent */
-  --color-brand-tangerine: #F08B55;
-  --color-brand-tangerine-hover: #DF763E;
-  --color-brand-tangerine-light: #FDF3ED;
-
-  /* Backward-compatible aliases mapped to the new palette */
-  --color-brand-emerald: #3159C9;
-  --color-brand-forest: #202633;
-  --color-brand-mint: #F08B55;
-  --color-brand-emerald-hover: #2647A7;
-  --color-brand-forest-hover: #151A24;
-  --color-brand-mint-hover: #DF763E;
-  --color-brand-pink: #3159C9;
-  --color-brand-magenta: #202633;
-  --color-brand-violet: #F08B55;
-  --color-brand-pink-hover: #2647A7;
-  --color-brand-magenta-hover: #151A24;
-  --color-brand-violet-hover: #DF763E;
+  /* Backward-compatible aliases */
+  --color-brand-emerald: #F97316;
+  --color-brand-forest: #0B111E;
+  --color-brand-mint: #FB923C;
+  --color-brand-emerald-hover: #EA580C;
+  --color-brand-forest-hover: #070B14;
+  --color-brand-mint-hover: #FDBA74;
+  --color-brand-pink: #F97316;
+  --color-brand-magenta: #0B111E;
+  --color-brand-violet: #A5B4FC;
+  --color-brand-pink-hover: #EA580C;
+  --color-brand-magenta-hover: #070B14;
+  --color-brand-violet-hover: #818CF8;
 
   /* Clean subtle neutral borders */
-  --color-border-default: #E5E0D5;
-  --color-border-hover: #D0C9BB;
-  --color-border-active: #3159C9;
+  --color-border-default: #E2E8F0;
+  --color-border-hover: #CBD5E1;
+  --color-border-active: #F97316;
 
   /* Status Colors */
-  --color-status-success: #1E8E5A;
-  --color-status-warning: #D97706;
-  --color-status-error: #DC2626;
-  --color-status-info: #3159C9;
+  --color-status-success: #10B981;
+  --color-status-warning: #F59E0B;
+  --color-status-error: #EF4444;
+  --color-status-info: #3B82F6;
 
   --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
