@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowRight } from 'lucide-react';
 import type { AxiosError } from 'axios';
-import AuthShell from '@/components/auth/AuthShell';
+import AuthLayout from '@/components/auth/AuthLayout';
 import Input from '@/components/common/Input';
 import Button from '@/components/common/Button';
 import { useAuthStore } from '@/store/authStore';
@@ -24,9 +23,9 @@ export default function LoginPage() {
   function validate(): boolean {
     const nextErrors: Record<string, string> = {};
     if (!form.email.trim()) {
-      nextErrors.email = 'Email is required';
+      nextErrors.email = 'Email address is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      nextErrors.email = 'Enter a valid email address';
+      nextErrors.email = 'Please enter a valid email address';
     }
     if (!form.password) {
       nextErrors.password = 'Password is required';
@@ -54,43 +53,44 @@ export default function LoginPage() {
       }
       setServerError(
         axiosError.response?.data?.message ||
-        'Sign in failed. Please check your credentials and try again.',
+        'Authentication failed. Please verify your email and password.',
       );
     }
   }
 
   return (
-    <AuthShell
+    <AuthLayout
+      activePage="login"
+      badge="Workflow Platform"
       title="Welcome back"
-      subtitle="Sign in to continue orchestrating intelligent workflows."
+      subtitle="Sign in to your workspace to manage pipelines and agents."
       footer={
-        <>
-          New to FlowMind AI?{' '}
+        <div className="flex items-center justify-center gap-1.5 text-xs text-[#566176]">
+          <span>Don't have an account?</span>
           <Link
             to="/register"
-            className="font-semibold text-brand-emerald transition-colors hover:text-brand-emerald-hover"
+            className="font-semibold text-[#3159C9] hover:text-[#2647A7] transition-colors inline-flex items-center gap-1"
           >
-            Create an Account
+            <span>Create workspace account</span>
+            <ArrowRight size={12} />
           </Link>
-        </>
+        </div>
       }
     >
       {serverError && (
-        <motion.div
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
+        <div
           role="alert"
-          className="mb-5 flex items-start gap-2.5 rounded-xl border border-status-error/25 bg-status-error/[0.08] px-3.5 py-3"
+          className="mb-5 flex items-start gap-2.5 rounded-lg border border-[#DC2626]/20 bg-[#DC2626]/5 p-3"
         >
-          <AlertCircle size={16} className="mt-0.5 shrink-0 text-status-error" />
-          <p className="text-sm leading-5 text-status-error">{serverError}</p>
-        </motion.div>
+          <AlertCircle size={16} className="mt-0.5 shrink-0 text-[#DC2626]" />
+          <p className="text-xs font-medium leading-relaxed text-[#DC2626]">{serverError}</p>
+        </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <Input
           id="login-email"
-          label="Email address"
+          label="Work Email"
           type="email"
           placeholder="name@company.com"
           value={form.email}
@@ -100,35 +100,37 @@ export default function LoginPage() {
           autoFocus
         />
 
-        <Input
-          id="login-password"
-          label="Password"
-          type="password"
-          placeholder="Enter your password"
-          value={form.password}
-          onChange={(event) => setForm({ ...form, password: event.target.value })}
-          error={errors.password}
-          autoComplete="current-password"
-        />
+        <div>
+          <Input
+            id="login-password"
+            label="Password"
+            type="password"
+            placeholder="Enter your account password"
+            value={form.password}
+            onChange={(event) => setForm({ ...form, password: event.target.value })}
+            error={errors.password}
+            autoComplete="current-password"
+          />
+        </div>
 
-        <div className="flex items-center justify-between gap-4 pt-1">
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-fm-text-secondary select-none">
+        <div className="flex items-center justify-between text-xs pt-1">
+          <label className="flex cursor-pointer items-center gap-2 text-[#566176] select-none">
             <input
               type="checkbox"
               checked={rememberMe}
               onChange={(event) => setRememberMe(event.target.checked)}
-              className="h-4 w-4 rounded border-border-default bg-bg-input accent-[#10B981] cursor-pointer"
+              className="h-4 w-4 rounded border-[#D0C9BB] text-[#3159C9] focus:ring-[#3159C9]/20 cursor-pointer"
             />
-            Remember session
+            <span>Remember session on this device</span>
           </label>
         </div>
 
         <div className="pt-2">
-          <Button type="submit" fullWidth size="lg" isLoading={isLoading}>
+          <Button type="submit" fullWidth size="lg" isLoading={isLoading} variant="primary">
             Sign In to Workspace
           </Button>
         </div>
       </form>
-    </AuthShell>
+    </AuthLayout>
   );
 }

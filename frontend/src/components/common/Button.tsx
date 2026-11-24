@@ -1,9 +1,8 @@
 import { type ButtonHTMLAttributes } from 'react';
-import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   fullWidth?: boolean;
@@ -21,47 +20,49 @@ export default function Button({
 }: ButtonProps) {
   const baseStyles = `
     inline-flex items-center justify-center gap-2
-    font-semibold rounded-xl
-    transition-all duration-200 ease-out
-    outline-none cursor-pointer
+    font-semibold rounded-lg
+    transition-colors duration-150 ease-out
+    outline-none cursor-pointer select-none
     disabled:opacity-50 disabled:cursor-not-allowed
   `;
 
   const variants = {
     primary: `
-      bg-gradient-to-r from-brand-emerald via-brand-forest to-[#047857]
-      text-white
-      shadow-[0_4px_20px_rgba(16,185,129,0.25)]
-      hover:shadow-[0_6px_28px_rgba(16,185,129,0.38)]
-      hover:brightness-110
-      active:brightness-95
+      bg-[#3159C9] text-white
+      hover:bg-[#2647A7] active:bg-[#1E3B8F]
+      shadow-sm
+    `,
+    accent: `
+      bg-[#F08B55] text-white
+      hover:bg-[#DF763E] active:bg-[#CC642F]
+      shadow-sm
     `,
     secondary: `
-      bg-bg-elevated border border-border-default
-      text-fm-text-primary
-      hover:border-border-hover hover:bg-bg-hover
+      bg-white border border-[#E5E0D5]
+      text-[#202633]
+      hover:border-[#D0C9BB] hover:bg-[#FAF8F4] active:bg-[#F4F1E9]
+      shadow-xs
     `,
     ghost: `
       bg-transparent
-      text-fm-text-secondary
-      hover:text-fm-text-primary hover:bg-bg-elevated/50
+      text-[#566176]
+      hover:text-[#202633] hover:bg-[#ECE7DC]/60 active:bg-[#ECE7DC]
     `,
     danger: `
-      bg-status-error/15 border border-status-error/30
-      text-status-error
-      hover:bg-status-error/25 hover:border-status-error/50
+      bg-[#DC2626] text-white
+      hover:bg-[#B91C1C] active:bg-[#991B1B]
+      shadow-sm
     `,
   };
 
   const sizes = {
-    sm: 'px-4 py-2 text-sm',
-    md: 'px-6 py-2.5 text-sm',
-    lg: 'px-8 py-3 text-base',
+    sm: 'px-3.5 py-1.5 text-xs',
+    md: 'px-4 py-2 text-sm',
+    lg: 'px-5 py-2.5 text-sm',
   };
 
   return (
-    <motion.button
-      whileTap={{ scale: 0.98 }}
+    <button
       className={`
         ${baseStyles}
         ${variants[variant]}
@@ -70,10 +71,10 @@ export default function Button({
         ${className}
       `}
       disabled={disabled || isLoading}
-      {...(props as object)}
+      {...props}
     >
-      {isLoading && <Loader2 size={18} className="animate-spin" />}
+      {isLoading && <Loader2 size={16} className="animate-spin" />}
       {children}
-    </motion.button>
+    </button>
   );
 }

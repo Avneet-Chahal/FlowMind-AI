@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { AlertCircle, Check } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check } from 'lucide-react';
 import type { AxiosError } from 'axios';
-import AuthShell from '@/components/auth/AuthShell';
+import AuthLayout from '@/components/auth/AuthLayout';
 import Input from '@/components/common/Input';
 import Button from '@/components/common/Button';
 import { useAuthStore } from '@/store/authStore';
@@ -26,9 +25,9 @@ export default function RegisterPage() {
   const [serverError, setServerError] = useState('');
 
   const passwordChecks = [
-    { label: '8+ chars', met: form.password.length >= 8 },
-    { label: 'Uppercase', met: /[A-Z]/.test(form.password) },
-    { label: 'Number', met: /\d/.test(form.password) },
+    { label: '8+ characters', met: form.password.length >= 8 },
+    { label: 'One uppercase letter', met: /[A-Z]/.test(form.password) },
+    { label: 'One number', met: /\d/.test(form.password) },
   ];
 
   function validate(): boolean {
@@ -39,9 +38,9 @@ export default function RegisterPage() {
       nextErrors.name = 'Name must be at least 2 characters';
     }
     if (!form.email.trim()) {
-      nextErrors.email = 'Email is required';
+      nextErrors.email = 'Work email is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      nextErrors.email = 'Enter a valid email address';
+      nextErrors.email = 'Please enter a valid email address';
     }
     if (!form.password) {
       nextErrors.password = 'Password is required';
@@ -49,7 +48,7 @@ export default function RegisterPage() {
       nextErrors.password = 'Password must be at least 8 characters';
     }
     if (!form.confirmPassword) {
-      nextErrors.confirmPassword = 'Confirm your password';
+      nextErrors.confirmPassword = 'Please confirm your password';
     } else if (form.password !== form.confirmPassword) {
       nextErrors.confirmPassword = 'Passwords do not match';
     }
@@ -77,45 +76,46 @@ export default function RegisterPage() {
       }
       setServerError(
         axiosError.response?.data?.message ||
-        'Account creation failed. Please review your details and try again.',
+        'Registration could not be completed. Please review your details.',
       );
     }
   }
 
   return (
-    <AuthShell
+    <AuthLayout
+      activePage="register"
+      badge="Enterprise Workspace"
       title="Create account"
-      subtitle="Start building autonomous AI workflows with FlowMind."
+      subtitle="Deploy private AI workflows and autonomous agents."
       footer={
-        <>
-          Already have an account?{' '}
+        <div className="flex items-center justify-center gap-1.5 text-xs text-[#566176]">
+          <span>Already registered?</span>
           <Link
             to="/login"
-            className="font-semibold text-brand-emerald transition-colors hover:text-brand-emerald-hover"
+            className="font-semibold text-[#3159C9] hover:text-[#2647A7] transition-colors inline-flex items-center gap-1"
           >
-            Sign In
+            <span>Sign in to existing workspace</span>
+            <ArrowRight size={12} />
           </Link>
-        </>
+        </div>
       }
     >
       {serverError && (
-        <motion.div
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
+        <div
           role="alert"
-          className="mb-5 flex items-start gap-2.5 rounded-xl border border-status-error/25 bg-status-error/[0.08] px-3.5 py-3"
+          className="mb-5 flex items-start gap-2.5 rounded-lg border border-[#DC2626]/20 bg-[#DC2626]/5 p-3"
         >
-          <AlertCircle size={16} className="mt-0.5 shrink-0 text-status-error" />
-          <p className="text-sm leading-5 text-status-error">{serverError}</p>
-        </motion.div>
+          <AlertCircle size={16} className="mt-0.5 shrink-0 text-[#DC2626]" />
+          <p className="text-xs font-medium leading-relaxed text-[#DC2626]">{serverError}</p>
+        </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
         <Input
           id="register-name"
-          label="Full name"
+          label="Full Name"
           type="text"
-          placeholder="Jane Doe"
+          placeholder="e.g. Alex Morgan"
           value={form.name}
           onChange={(event) => setForm({ ...form, name: event.target.value })}
           error={errors.name}
@@ -125,7 +125,7 @@ export default function RegisterPage() {
 
         <Input
           id="register-email"
-          label="Email address"
+          label="Work Email"
           type="email"
           placeholder="name@company.com"
           value={form.email}
@@ -138,7 +138,7 @@ export default function RegisterPage() {
           id="register-password"
           label="Password"
           type="password"
-          placeholder="Create a secure password"
+          placeholder="Create an 8+ character password"
           value={form.password}
           onChange={(event) => setForm({ ...form, password: event.target.value })}
           error={errors.password}
@@ -146,46 +146,53 @@ export default function RegisterPage() {
         />
 
         {form.password.length > 0 && (
-          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border-default/70 bg-bg-primary/40 px-3 py-2">
-            {passwordChecks.map((check) => (
-              <div
-                key={check.label}
-                className={`flex items-center gap-1.5 text-[11px] leading-4 ${
-                  check.met ? 'text-brand-mint font-medium' : 'text-fm-text-muted'
-                }`}
-              >
-                <span className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-                  check.met ? 'border-brand-emerald bg-brand-emerald/20 text-brand-mint' : 'border-fm-text-muted/30'
-                }`}>
-                  {check.met && <Check size={9} strokeWidth={3} />}
-                </span>
-                {check.label}
-              </div>
-            ))}
+          <div className="rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] p-3 space-y-1.5 text-xs">
+            <p className="text-[11px] font-semibold text-[#566176] uppercase tracking-wider">
+              Password requirements
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 pt-1">
+              {passwordChecks.map((check) => (
+                <div
+                  key={check.label}
+                  className={`flex items-center gap-1.5 text-[11px] font-medium transition-colors ${
+                    check.met ? 'text-[#1E8E5A]' : 'text-[#8390A7]'
+                  }`}
+                >
+                  <span
+                    className={`h-3.5 w-3.5 rounded-full flex items-center justify-center text-[10px] ${
+                      check.met
+                        ? 'bg-[#1E8E5A]/15 text-[#1E8E5A]'
+                        : 'border border-[#D0C9BB] text-transparent'
+                    }`}
+                  >
+                    <Check size={10} strokeWidth={3} />
+                  </span>
+                  <span>{check.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
         <Input
           id="register-confirm-password"
-          label="Confirm password"
+          label="Confirm Password"
           type="password"
-          placeholder="Repeat your password"
+          placeholder="Re-enter your password"
           value={form.confirmPassword}
-          onChange={(event) => setForm({ ...form, confirmPassword: event.target.value })}
+          onChange={(event) =>
+            setForm({ ...form, confirmPassword: event.target.value })
+          }
           error={errors.confirmPassword}
           autoComplete="new-password"
         />
 
-        {form.confirmPassword && form.password !== form.confirmPassword && (
-          <p className="text-xs text-status-error">Passwords do not match.</p>
-        )}
-
         <div className="pt-2">
-          <Button type="submit" fullWidth size="lg" isLoading={isLoading}>
-            Create Free Account
+          <Button type="submit" fullWidth size="lg" isLoading={isLoading} variant="primary">
+            Create FlowMind Account
           </Button>
         </div>
       </form>
-    </AuthShell>
+    </AuthLayout>
   );
 }
