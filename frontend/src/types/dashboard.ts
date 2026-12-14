@@ -26,15 +26,6 @@ export interface WorkflowActivity {
   executionCount: number;
 }
 
-export interface ExecutionDataPoint {
-  date: string;
-  successful: number;
-  failed: number;
-  total: number;
-}
-
-export type ExecutionAnalyticsRange = '7d' | '30d' | '90d';
-
 export interface ActivityEvent {
   id: string;
   type:
