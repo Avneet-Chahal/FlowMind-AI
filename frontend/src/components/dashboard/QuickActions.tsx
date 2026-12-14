@@ -8,7 +8,6 @@ const actions = [
     description: 'Design automated AI pipelines',
     icon: Workflow,
     to: '/workflows',
-    gradient: 'from-brand-emerald/15 to-brand-forest/10',
     iconColor: '#A78BFA',
   },
   {
@@ -16,7 +15,6 @@ const actions = [
     description: 'Configure intelligent assistants',
     icon: Bot,
     to: '/agents',
-    gradient: 'from-brand-forest/15 to-brand-emerald/10',
     iconColor: '#60A5FA',
   },
   {
@@ -24,7 +22,6 @@ const actions = [
     description: 'Add to your knowledge base',
     icon: FileUp,
     to: '/knowledge',
-    gradient: 'from-brand-mint/15 to-brand-emerald/10',
     iconColor: '#22D3EE',
   },
   {
@@ -32,7 +29,6 @@ const actions = [
     description: 'Chat with your agents',
     icon: MessageSquare,
     to: '/playground',
-    gradient: 'from-brand-emerald/15 to-transparent',
     iconColor: '#C4B5FD',
   },
 ];
@@ -58,14 +54,7 @@ export default function QuickActions() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, delay: 0.3 + i * 0.06 }}
-            className={`
-              group text-left p-4 rounded-xl
-              bg-gradient-to-br ${action.gradient}
-              border border-border-default
-              hover:border-border-hover
-              transition-all duration-200
-              cursor-pointer
-            `}
+            className="fm-dash-action-card group text-left p-4 rounded-xl border border-border-default transition-all duration-200 cursor-pointer"
           >
             <div
               className="w-9 h-9 rounded-lg flex items-center justify-center mb-3"

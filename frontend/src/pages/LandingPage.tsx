@@ -1,17 +1,24 @@
 import { useState } from 'react';
 import {
   Activity,
-  ArrowDown,
+  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
+  BarChart3,
   Bot,
   Check,
+  ChevronDown,
+  CirclePlay,
+  Clock3,
+  Code2,
   Database,
   GitBranch,
   Layers3,
   Menu,
   Network,
-  Play,
+  Search,
+  ShieldCheck,
+  Sparkles,
   Workflow,
   X,
   type LucideIcon,
@@ -20,85 +27,47 @@ import { Link } from 'react-router-dom';
 import '@/styles/landing.css';
 
 const navigation = [
-  { label: 'Home', href: '#home' },
-  { label: 'Features', href: '#features' },
-  { label: 'How it works', href: '#how-it-works' },
+  { label: 'Platform', href: '#platform' },
+  { label: 'Capabilities', href: '#capabilities' },
+  { label: 'How it works', href: '#journey' },
   { label: 'Technology', href: '#technology' },
 ];
 
-const features: { icon: LucideIcon; title: string; description: string; tone: string }[] = [
-  {
-    icon: Workflow,
-    title: 'AI-powered workflow automation',
-    description: 'Build, organize, and run workflows that connect process steps into one manageable flow.',
-    tone: 'violet',
-  },
-  {
-    icon: Bot,
-    title: 'Intelligent AI agents',
-    description: 'Configure agents with instructions and tools to reason through tasks and support workflow steps.',
-    tone: 'blue',
-  },
-  {
-    icon: Database,
-    title: 'Knowledge base and RAG',
-    description: 'Index documents and retrieve relevant knowledge to ground AI-assisted responses.',
-    tone: 'cyan',
-  },
-  {
-    icon: GitBranch,
-    title: 'Workflow execution history',
-    description: 'Review recorded runs, inspect node results, and revisit execution details.',
-    tone: 'blue',
-  },
-  {
-    icon: Activity,
-    title: 'Analytics and monitoring',
-    description: 'Explore execution analytics and review persisted workflow failures in the workspace.',
-    tone: 'cyan',
-  },
-  {
-    icon: Layers3,
-    title: 'AI playground',
-    description: 'Ask questions against your knowledge base in a dedicated, retrieval-grounded workspace.',
-    tone: 'violet',
-  },
+const workflowNodes: {
+  id: string;
+  title: string;
+  detail: string;
+  icon: LucideIcon;
+  tone: string;
+}[] = [
+  { id: 'trigger', title: 'New request', detail: 'Customer intake', icon: CirclePlay, tone: 'blue' },
+  { id: 'agent', title: 'AI agent', detail: 'Understand intent', icon: Bot, tone: 'purple' },
+  { id: 'knowledge', title: 'Knowledge', detail: 'Ground the answer', icon: Database, tone: 'cyan' },
+  { id: 'review', title: 'Human review', detail: 'Approve response', icon: ShieldCheck, tone: 'blue' },
 ];
 
-const steps: { number: string; icon: LucideIcon; title: string; description: string }[] = [
+const capabilities: { icon: LucideIcon; title: string; detail: string; number: string }[] = [
   {
+    icon: Workflow,
+    title: 'Design the whole process',
+    detail: 'Map triggers, decisions, and handoffs in a visual canvas your team can follow.',
     number: '01',
-    icon: Workflow,
-    title: 'Create your workflow',
-    description: 'Design and organize the steps in a workflow using the visual workflow tools.',
   },
   {
-    number: '02',
     icon: Bot,
-    title: 'Connect AI intelligence',
-    description: 'Bring configured AI agents and knowledge sources into the process where they are useful.',
+    title: 'Give AI the right context',
+    detail: 'Bring agents and connected knowledge into the exact moments they add value.',
+    number: '02',
   },
   {
-    number: '03',
     icon: Activity,
-    title: 'Execute and monitor',
-    description: 'Run workflows, then review execution history, results, and recorded failures.',
+    title: 'Know what happened',
+    detail: 'Follow every run and inspect each step, result, and decision along the way.',
+    number: '03',
   },
 ];
 
-const technologies = [
-  'React',
-  'TypeScript',
-  'Spring Boot',
-  'FastAPI',
-  'Python',
-  'PostgreSQL',
-  'LangChain',
-  'LangGraph',
-  'ChromaDB',
-  'Gemini',
-];
-
+const stack = ['React', 'TypeScript', 'Spring Boot', 'FastAPI', 'Python', 'PostgreSQL', 'LangChain', 'LangGraph', 'ChromaDB', 'Gemini'];
 const copyrightYear = new Date().getFullYear();
 
 function Brand() {
@@ -110,48 +79,122 @@ function Brand() {
   );
 }
 
-function WorkflowIllustration() {
+function WorkflowCanvas() {
+  const [selectedNode, setSelectedNode] = useState('agent');
+  const selected = workflowNodes.find((node) => node.id === selectedNode) ?? workflowNodes[1];
+  const SelectedIcon = selected.icon;
+
   return (
-    <div className="landing-workflow-visual" aria-label="Illustration of a workflow connecting a trigger, AI agent, and action">
-      <div className="landing-visual-topbar">
-        <span className="landing-visual-title"><Workflow size={15} /> Workflow canvas</span>
-        <span className="landing-visual-tag">PRODUCT ILLUSTRATION</span>
-      </div>
-
-      <div className="landing-canvas">
-        <svg className="landing-canvas-lines" viewBox="0 0 640 290" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M170 145H235C260 145 252 85 282 85H340" />
-          <path d="M170 145H235C260 145 252 205 282 205H340" />
-          <path d="M462 85H505C530 85 520 145 550 145H585" />
-          <path d="M462 205H505C530 205 520 145 550 145" />
-        </svg>
-
-        <div className="landing-canvas-node landing-canvas-trigger">
-          <span className="landing-node-icon"><Play size={16} fill="currentColor" /></span>
-          <span className="landing-node-copy"><b>Trigger</b><small>Start a workflow</small></span>
-          <span className="landing-node-port" />
+    <div className="landing-canvas-stage">
+      <div className="landing-stage-orbit landing-stage-orbit-one" />
+      <div className="landing-stage-orbit landing-stage-orbit-two" />
+      <div className="landing-canvas-glow" />
+      <div className="landing-canvas-window">
+        <div className="landing-app-bar">
+          <div className="landing-app-brand"><span><Workflow size={14} /></span> flowmind <i>/</i> workflows</div>
+          <div className="landing-app-search"><Search size={12} /> Search workspace <kbd>⌘ K</kbd></div>
+          <div className="landing-app-avatar">A</div>
         </div>
-        <div className="landing-canvas-branch">
-          <div className="landing-canvas-node landing-canvas-agent">
-            <span className="landing-node-icon"><Bot size={17} /></span>
-            <span className="landing-node-copy"><b>AI agent</b><small>Reason over context</small></span>
-            <span className="landing-node-port" />
+        <div className="landing-app-main">
+          <aside className="landing-app-sidebar" aria-label="Product preview navigation">
+            <span className="app-side-active"><Activity size={15} /></span>
+            <span><Workflow size={15} /></span>
+            <span><Bot size={15} /></span>
+            <span><Database size={15} /></span>
+            <span><GitBranch size={15} /></span>
+            <span className="app-side-bottom"><ShieldCheck size={15} /></span>
+          </aside>
+          <div className="landing-app-content">
+            <div className="landing-app-heading">
+              <div><small>WORKFLOW BUILDER <i>·</i> CUSTOMER OPERATIONS</small><strong>Customer request triage</strong></div>
+              <span className="landing-save-state"><i /> All changes saved</span>
+            </div>
+            <div className="landing-flow-surface">
+              <div className="landing-surface-label"><span>CANVAS <i>·</i> ACTIVE FLOW</span><span>100% <ChevronDown size={11} /></span></div>
+              <svg className="landing-flow-wires" viewBox="0 0 760 310" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="wire-gradient" x1="0" x2="1">
+                    <stop stopColor="#2779F6" />
+                    <stop offset=".52" stopColor="#805EFF" />
+                    <stop offset="1" stopColor="#16C7D9" />
+                  </linearGradient>
+                </defs>
+                <path className="wire-base" d="M92 155 C160 155 160 155 222 155 S340 155 405 155 S535 155 592 155 S663 155 710 155" />
+                <path className="wire-active" d="M92 155 C160 155 160 155 222 155 S340 155 405 155 S535 155 592 155 S663 155 710 155" />
+                <circle r="4" fill="#9A8AFF"><animateMotion dur="4.3s" repeatCount="indefinite" path="M92 155 C160 155 160 155 222 155 S340 155 405 155 S535 155 592 155 S663 155 710 155" /></circle>
+              </svg>
+              <div className="landing-node-row">
+                {workflowNodes.map(({ id, title, detail, icon: Icon, tone }) => (
+                  <button
+                    className={`landing-flow-node tone-${tone} ${selectedNode === id ? 'is-selected' : ''}`}
+                    type="button"
+                    key={id}
+                    onClick={() => setSelectedNode(id)}
+                    aria-pressed={selectedNode === id}
+                  >
+                    <span className="landing-node-icon"><Icon size={17} /></span>
+                    <b>{title}</b><small>{detail}</small>
+                    <i className="landing-node-port" />
+                  </button>
+                ))}
+              </div>
+              <div className="landing-canvas-minimap"><i /><i /><i /><i /><span>−</span><b>+</b></div>
+              <div className="landing-selected-step">
+                <span className={`selected-step-icon tone-${selected.tone}`}><SelectedIcon size={14} /></span>
+                <span><small>SELECTED STEP</small><b>{selected.title}</b></span>
+                <ArrowUpRight size={14} />
+              </div>
+            </div>
+            <div className="landing-run-strip">
+              <span><i /> READY TO RUN</span><span><Clock3 size={12} /> Last run 2 min ago</span>
+              <button type="button"><CirclePlay size={13} /> Run workflow</button>
+            </div>
           </div>
-          <div className="landing-canvas-node landing-canvas-knowledge">
-            <span className="landing-node-icon"><Database size={16} /></span>
-            <span className="landing-node-copy"><b>Knowledge</b><small>Retrieve relevant info</small></span>
-            <span className="landing-node-port" />
-          </div>
-        </div>
-        <div className="landing-canvas-node landing-canvas-action">
-          <span className="landing-node-icon"><ArrowUpRight size={17} /></span>
-          <span className="landing-node-copy"><b>Next action</b><small>Continue the process</small></span>
+          <div className="landing-run-toast"><span><Check size={12} /></span><div><b>Workflow completed</b><small>All 4 steps successful</small></div><i>now</i></div>
         </div>
       </div>
+      <div className="landing-float-card landing-float-ai">
+        <span><Sparkles size={14} /></span><div><b>AI reasoning</b><small>Context found · 3 sources</small></div><i className="landing-pulse-dot" />
+      </div>
+      <div className="landing-float-card landing-float-metric">
+        <span className="landing-metric-icon"><BarChart3 size={15} /></span><div><small>THIS WEEK</small><b>248 <em>runs</em></b></div><i>↗ 18%</i>
+      </div>
+      <div className="landing-stage-coordinate">FLOW / 001<br />AUTOMATION SYSTEM</div>
+    </div>
+  );
+}
 
-      <div className="landing-visual-caption">
-        <span><i /> Connected workflow steps</span>
-        <span>Designed around your process</span>
+function ProductPreview() {
+  return (
+    <div className="landing-product-preview">
+      <div className="landing-preview-topbar">
+        <span><span className="preview-mark"><Workflow size={13} /></span> Customer request triage</span>
+        <span className="preview-autosave"><i /> Saved just now</span>
+        <button type="button"><CirclePlay size={13} /> Test workflow</button>
+      </div>
+      <div className="landing-preview-body">
+        <aside className="landing-preview-inspector">
+          <div className="preview-inspector-title"><span><Bot size={14} /></span><div><b>Understand request</b><small>AI agent · Gemini</small></div><ChevronDown size={13} /></div>
+          <label>INSTRUCTIONS</label>
+          <p>Read the incoming message. Identify the customer's intent and prepare a concise, helpful response.</p>
+          <label>CONNECTED KNOWLEDGE</label>
+          <span className="preview-knowledge"><Database size={12} /> Support knowledge base <Check size={11} /></span>
+          <label>OUTPUT</label>
+          <span className="preview-output">{'{'} intent, response, confidence {'}'}</span>
+        </aside>
+        <div className="landing-preview-canvas">
+          <span className="preview-canvas-note">WORKFLOW CANVAS <i>·</i> 4 STEPS</span>
+          <div className="preview-flow">
+            <div className="preview-flow-node preview-trigger"><span><CirclePlay size={16} /></span><b>New request</b><small>Form submission</small></div>
+            <i className="preview-link"><em /></i>
+            <div className="preview-flow-node preview-agent"><span><Bot size={16} /></span><b>Understand request</b><small>AI agent</small></div>
+            <i className="preview-link"><em /></i>
+            <div className="preview-flow-node preview-knowledge-node"><span><Database size={16} /></span><b>Find an answer</b><small>Knowledge search</small></div>
+            <i className="preview-link"><em /></i>
+            <div className="preview-flow-node preview-review"><span><ShieldCheck size={16} /></span><b>Review & send</b><small>Human approval</small></div>
+          </div>
+          <div className="preview-canvas-controls"><span>⌖</span><span>−</span><b>100%</b><span>+</span></div>
+        </div>
       </div>
     </div>
   );
@@ -159,30 +202,20 @@ function WorkflowIllustration() {
 
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  function closeMobileMenu() {
-    setMobileMenuOpen(false);
-  }
+  const closeMenu = () => setMobileMenuOpen(false);
 
   return (
     <main className="landing-page" id="home">
       <header className="landing-header">
         <div className="landing-nav landing-container">
           <Brand />
-
           <nav className="landing-nav-links" aria-label="Main navigation">
-            {navigation.map((item) => (
-              <a key={item.href} href={item.href}>{item.label}</a>
-            ))}
+            {navigation.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}
           </nav>
-
           <div className="landing-nav-actions">
             <Link className="landing-signin" to="/login">Sign in</Link>
-            <Link className="landing-nav-cta" to="/register">
-              Get started <ArrowRight size={15} />
-            </Link>
+            <Link className="landing-nav-cta" to="/register">Get started <ArrowRight size={14} /></Link>
           </div>
-
           <button
             type="button"
             className="landing-menu-toggle"
@@ -190,267 +223,116 @@ export default function LandingPage() {
             aria-expanded={mobileMenuOpen}
             aria-controls="landing-mobile-menu"
             onClick={() => setMobileMenuOpen((open) => !open)}
-          >
-            {mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}
-          </button>
+          >{mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}</button>
         </div>
-
-        <nav
-          id="landing-mobile-menu"
-          className={`landing-mobile-menu ${mobileMenuOpen ? 'is-open' : ''}`}
-          aria-label="Mobile navigation"
-          aria-hidden={!mobileMenuOpen}
-        >
-          {navigation.map((item) => (
-            <a key={item.href} href={item.href} onClick={closeMobileMenu}>{item.label}</a>
-          ))}
-          <Link to="/login" onClick={closeMobileMenu}>Sign in</Link>
-          <Link className="landing-mobile-cta" to="/register" onClick={closeMobileMenu}>
-            Get started <ArrowRight size={15} />
-          </Link>
+        <nav id="landing-mobile-menu" className={`landing-mobile-menu ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Mobile navigation" aria-hidden={!mobileMenuOpen}>
+          {navigation.map((item) => <a key={item.href} href={item.href} onClick={closeMenu}>{item.label}</a>)}
+          <Link to="/login" onClick={closeMenu}>Sign in</Link>
+          <Link className="landing-mobile-cta" to="/register" onClick={closeMenu}>Get started <ArrowRight size={15} /></Link>
         </nav>
       </header>
 
       <section className="landing-hero">
-        <div className="landing-hero-orb landing-hero-orb-one" aria-hidden="true" />
-        <div className="landing-hero-orb landing-hero-orb-two" aria-hidden="true" />
-        <div className="landing-hero-inner landing-container">
+        <div className="landing-hero-grid" aria-hidden="true" />
+        <div className="landing-container landing-hero-layout">
           <div className="landing-hero-copy">
-            <p className="landing-eyebrow"><span className="landing-eyebrow-dot" /> Enterprise workflow automation</p>
-            <h1>Automate Workflows.<br /><span>Amplify Intelligence.</span></h1>
-            <p className="landing-hero-description">
-              Build intelligent workflows, orchestrate AI agents and automate complex processes with one unified platform.
-            </p>
+            <p className="landing-eyebrow"><span /> THE INTELLIGENT WORKSPACE</p>
+            <h1>Make work<br />move <span>forward.</span></h1>
+            <p className="landing-hero-description">Bring workflows, AI agents, and trusted knowledge together. Then watch the busywork turn into momentum.</p>
             <div className="landing-hero-actions">
-              <Link className="landing-button landing-button-primary" to="/register">
-                Get Started Free <ArrowRight size={17} />
-              </Link>
-              <a className="landing-button landing-button-secondary" href="#product">
-                Explore Platform <ArrowDown size={16} />
-              </a>
+              <Link className="landing-button landing-button-primary" to="/register">Build your first flow <ArrowRight size={16} /></Link>
+              <a className="landing-button landing-button-quiet" href="#platform"><ArrowDownRight size={15} /> Explore the platform</a>
             </div>
-            <div className="landing-capability-line">
-              <span><Check size={14} /> Workflows</span>
-              <span><Check size={14} /> AI agents</span>
-              <span><Check size={14} /> Knowledge retrieval</span>
-            </div>
+            <div className="landing-trust-line"><span><i><Check size={10} /></i> Visual workflows</span><span><i><Check size={10} /></i> Context-aware AI</span><span><i><Check size={10} /></i> Traceable runs</span></div>
+            <div className="landing-hero-note"><span>01</span><i /> DESIGN <b>·</b> CONNECT <b>·</b> RUN</div>
           </div>
-
-          <div className="landing-hero-art">
-            <div className="landing-hero-art-glow" aria-hidden="true" />
-            <WorkflowIllustration />
-            <div className="landing-float-chip landing-float-chip-agent">
-              <span><Bot size={15} /></span> AI agents
-            </div>
-            <div className="landing-float-chip landing-float-chip-flow">
-              <span><Network size={15} /></span> Connected processes
-            </div>
-          </div>
+          <div className="landing-hero-visual"><WorkflowCanvas /></div>
         </div>
-        <div className="landing-hero-bottom landing-container">
-          <span>One workspace for intelligent automation</span>
-          <span className="landing-scroll-hint">Explore the platform <ArrowDown size={14} /></span>
+        <div className="landing-hero-bottom"><span>WORKFLOWS <i /> AGENTS <i /> KNOWLEDGE <i /> EXECUTION</span><a href="#platform">SCROLL TO EXPLORE <ArrowDownRight size={13} /></a></div>
+      </section>
+
+      <section className="landing-signal-band" aria-label="FlowMind platform capabilities">
+        <div className="landing-container landing-signal-inner">
+          <span className="signal-label">ONE SYSTEM.<br /><b>EVERY STEP.</b></span>
+          <span><Workflow size={17} /> Workflow canvas</span><i />
+          <span><Bot size={17} /> AI agents</span><i />
+          <span><Database size={17} /> Knowledge</span><i />
+          <span><Activity size={17} /> Execution history</span>
         </div>
       </section>
 
-      <section className="landing-section landing-features" id="features">
+      <section className="landing-platform-section" id="platform">
         <div className="landing-container">
           <div className="landing-section-heading">
-            <p className="landing-section-kicker">Built for connected work</p>
-            <h2>Everything you need to bring<br /><span>automation and AI together.</span></h2>
-            <p>From workflow design to grounded AI and execution insights, FlowMind brings the core pieces into one workspace.</p>
+            <div><p className="landing-section-kicker">01 <i /> BUILT FOR THE REAL WORK</p><h2>One clear view<br />of <span>work in motion.</span></h2></div>
+            <p>Build a process your team can see, shape, and follow—without losing sight of the work behind it.</p>
           </div>
+          <ProductPreview />
+          <div className="landing-product-caption"><span><Layers3 size={14} /> A workflow canvas with context built in</span><span>FLOWMIND WORKSPACE <ArrowUpRight size={13} /></span></div>
+        </div>
+      </section>
 
-          <div className="landing-feature-grid">
-            {features.map(({ icon: Icon, title, description, tone }) => (
-              <article className="landing-feature-card" key={title}>
-                <span className={`landing-feature-icon tone-${tone}`}><Icon size={20} /></span>
-                <h3>{title}</h3>
-                <p>{description}</p>
+      <section className="landing-capabilities-section" id="capabilities">
+        <div className="landing-container landing-capabilities-layout">
+          <div className="landing-capabilities-intro">
+            <p className="landing-section-kicker">02 <i /> A CONNECTED WAY TO WORK</p>
+            <h2>Less switching.<br /><span>More meaning.</span></h2>
+            <p>Replace disconnected tools and manual handoffs with an intelligent system that stays understandable as it scales.</p>
+            <div className="landing-orbit-art" aria-hidden="true"><div className="orbit orbit-outer" /><div className="orbit orbit-inner" /><span className="orbit-core"><Network size={24} /></span><i className="orbit-agent"><Bot size={15} /></i><i className="orbit-data"><Database size={15} /></i><i className="orbit-run"><Activity size={15} /></i></div>
+          </div>
+          <div className="landing-capability-list">
+            {capabilities.map(({ icon: Icon, title, detail, number }) => (
+              <article className="landing-capability" key={number}>
+                <span className="capability-number">{number}</span><span className="capability-icon"><Icon size={19} /></span>
+                <div><h3>{title}</h3><p>{detail}</p></div><ArrowUpRight className="capability-arrow" size={18} />
               </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="landing-section landing-process" id="how-it-works">
+      <section className="landing-journey-section" id="journey">
         <div className="landing-container">
-          <div className="landing-section-heading landing-section-heading-centered">
-            <p className="landing-section-kicker">A clear path from idea to execution</p>
-            <h2>Workflows that move<br /><span>from plan to progress.</span></h2>
-            <p>Bring process design, AI capabilities, and execution visibility into a connected flow.</p>
+          <div className="landing-journey-head">
+            <div><p className="landing-section-kicker">03 <i /> FROM IDEA TO OUTCOME</p><h2>A better route<br /><span>through the work.</span></h2></div>
+            <p>Start with a process. Add intelligence where it matters. See the outcome with every step in view.</p>
           </div>
-
-          <div className="landing-steps">
-            {steps.map(({ number, icon: Icon, title, description }, index) => (
-              <article className="landing-step" key={number}>
-                <div className="landing-step-top">
-                  <span className="landing-step-number">{number}</span>
-                  {index < steps.length - 1 && <span className="landing-step-connector" aria-hidden="true" />}
-                </div>
-                <span className="landing-step-icon"><Icon size={20} /></span>
-                <h3>{title}</h3>
-                <p>{description}</p>
-              </article>
-            ))}
+          <div className="landing-journey-track">
+            <div className="journey-rail"><i /></div>
+            <article><span className="journey-index">01 / DEFINE</span><i className="journey-icon"><Workflow size={19} /></i><h3>Map the work</h3><p>Lay out the trigger, decisions, and outcomes your team already understands.</p></article>
+            <article><span className="journey-index">02 / AUGMENT</span><i className="journey-icon"><Sparkles size={19} /></i><h3>Add intelligence</h3><p>Place agents and trusted knowledge where they make a real difference.</p></article>
+            <article><span className="journey-index">03 / IMPROVE</span><i className="journey-icon"><BarChart3 size={19} /></i><h3>Run with clarity</h3><p>Execute the flow, inspect each step, and keep making it better.</p></article>
           </div>
         </div>
       </section>
 
-      <section className="landing-section landing-product" id="product">
-        <div className="landing-container">
-          <div className="landing-product-heading">
-            <div className="landing-section-heading">
-              <p className="landing-section-kicker">One connected workspace</p>
-              <h2>See the work.<br /><span>Understand the flow.</span></h2>
-            </div>
-            <p className="landing-product-intro">
-              Dedicated areas help teams create workflows, configure agents, manage knowledge, and review execution activity.
-            </p>
-          </div>
-
-          <div className="landing-product-grid">
-            <article className="landing-product-card landing-product-card-dashboard">
-              <div className="landing-product-window" aria-hidden="true">
-                <div className="landing-window-bar"><i /><i /><i /><span>Workspace overview</span></div>
-                <div className="landing-dashboard-preview">
-                  <div className="landing-preview-sidebar"><b>FM</b><i /><i /><i /><i /></div>
-                  <div className="landing-preview-main">
-                    <span className="landing-preview-heading-line" />
-                    <span className="landing-preview-subheading-line" />
-                    <div className="landing-preview-panels">
-                      <div><i /><span /></div>
-                      <div><i /><span /></div>
-                      <div><i /><span /></div>
-                    </div>
-                    <div className="landing-preview-activity"><i /><span /><span /></div>
-                    <div className="landing-preview-activity"><i /><span /><span /></div>
-                  </div>
-                </div>
-              </div>
-              <div className="landing-product-card-copy">
-                <span className="landing-product-label">Dashboard</span>
-                <h3>A clear view of your workspace</h3>
-                <p>Bring workflow activity and execution insights into one overview.</p>
-              </div>
-            </article>
-
-            <article className="landing-product-card">
-              <div className="landing-product-window landing-product-window-flow" aria-hidden="true">
-                <div className="landing-window-bar"><i /><i /><i /><span>Workflow builder</span></div>
-                <div className="landing-mini-flow">
-                  <div><Play size={13} /><span>Trigger</span></div>
-                  <span className="landing-mini-connector" />
-                  <div><Bot size={14} /><span>AI agent</span></div>
-                  <span className="landing-mini-connector" />
-                  <div><ArrowUpRight size={14} /><span>Action</span></div>
-                </div>
-              </div>
-              <div className="landing-product-card-copy">
-                <span className="landing-product-label">Workflow management</span>
-                <h3>Shape the steps in your process</h3>
-                <p>Design, organize, and run workflow definitions in the platform.</p>
-              </div>
-            </article>
-
-            <article className="landing-product-card">
-              <div className="landing-product-window landing-product-window-agent" aria-hidden="true">
-                <div className="landing-window-bar"><i /><i /><i /><span>AI agent</span></div>
-                <div className="landing-agent-preview">
-                  <span className="landing-agent-avatar"><Bot size={18} /></span>
-                  <div className="landing-agent-lines"><b /><i /></div>
-                  <div className="landing-agent-setting"><span>Instructions</span><i /></div>
-                  <div className="landing-agent-setting"><span>Available tools</span><i /></div>
-                  <div className="landing-agent-tool"><Database size={13} /> Knowledge retrieval</div>
-                </div>
-              </div>
-              <div className="landing-product-card-copy">
-                <span className="landing-product-label">AI agents</span>
-                <h3>Configure intelligence for the task</h3>
-                <p>Set agent instructions and available tools for AI-assisted work.</p>
-              </div>
-            </article>
-
-            <article className="landing-product-card">
-              <div className="landing-product-window landing-product-window-execution" aria-hidden="true">
-                <div className="landing-window-bar"><i /><i /><i /><span>Execution details</span></div>
-                <div className="landing-execution-preview">
-                  <div><span className="landing-execution-icon"><Workflow size={14} /></span><span className="landing-execution-bar" /></div>
-                  <div><span className="landing-execution-icon"><Bot size={14} /></span><span className="landing-execution-bar short" /></div>
-                  <div><span className="landing-execution-icon"><Layers3 size={14} /></span><span className="landing-execution-bar" /></div>
-                  <div className="landing-execution-detail"><span>Node results</span><span>Execution output</span></div>
-                </div>
-              </div>
-              <div className="landing-product-card-copy">
-                <span className="landing-product-label">Execution monitoring</span>
-                <h3>Follow the run through its steps</h3>
-                <p>Inspect recorded execution details, node results, and workflow failures.</p>
-              </div>
-            </article>
-          </div>
-          <p className="landing-product-disclaimer">Illustrative interface previews. Workspace data is not shown.</p>
-        </div>
-      </section>
-
-      <section className="landing-section landing-technology" id="technology">
-        <div className="landing-container landing-technology-inner">
-          <div className="landing-section-heading">
-            <p className="landing-section-kicker">Built with proven technologies</p>
-            <h2>A modern stack for<br /><span>intelligent automation.</span></h2>
-            <p>FlowMind brings together a typed web app, a workflow backend, and an AI service built on established tools.</p>
-          </div>
-          <div className="landing-tech-grid">
-            {technologies.map((technology, index) => (
-              <div className="landing-tech-item" key={technology}>
-                <span className={`landing-tech-mark landing-tech-mark-${index % 4}`} aria-hidden="true">
-                  {technology.slice(0, 1)}
-                </span>
-                <span>{technology}</span>
-              </div>
-            ))}
+      <section className="landing-technology-section" id="technology">
+        <div className="landing-container landing-technology-layout">
+          <div><p className="landing-section-kicker">04 <i /> MODERN BY DESIGN</p><h2>Strong foundations.<br /><span>Connected thinking.</span></h2><p>Purpose-built components connect your workflow, AI, and data stack—without adding another silo.</p></div>
+          <div className="landing-stack-panel">
+            <div className="stack-panel-head"><span><Code2 size={17} /> THE FLOWMIND STACK</span><span>WEB <i /> WORKFLOW <i /> AI <i /> DATA</span></div>
+            <div className="landing-stack-grid">{stack.map((name, index) => <span className={`stack-item stack-tone-${index % 4}`} key={name}><i>{name.slice(0, 1)}</i>{name}</span>)}</div>
+            <div className="stack-panel-foot"><span>Built for interoperability</span><span><Network size={14} /> Each layer, working together</span></div>
           </div>
         </div>
       </section>
 
       <section className="landing-cta-section">
-        <div className="landing-cta-glow" aria-hidden="true" />
-        <div className="landing-container landing-cta-content">
-          <span className="landing-cta-icon"><Workflow size={22} /></span>
-          <p className="landing-section-kicker">Make room for better work</p>
-          <h2>Ready to Transform<br /><span>Your Workflow?</span></h2>
-          <p>Bring automation and AI intelligence together with FlowMind AI.</p>
-          <Link className="landing-button landing-button-primary" to="/register">
-            Get Started Now <ArrowRight size={17} />
-          </Link>
+        <div className="landing-cta-light" aria-hidden="true" />
+        <div className="landing-container landing-cta-layout">
+          <div><p className="landing-section-kicker"><span className="cta-live-dot" /> START WITH ONE WORKFLOW</p><h2>Give good work<br /><span>a better way forward.</span></h2><p>Bring your processes, AI agents, and knowledge into one connected workspace.</p><Link className="landing-button landing-button-primary" to="/register">Create your workspace <ArrowRight size={16} /></Link></div>
+          <div className="landing-cta-mark" aria-hidden="true"><div className="cta-ring cta-ring-one" /><div className="cta-ring cta-ring-two" /><div className="cta-core"><Workflow size={34} /></div><span>DESIGN <i /> CONNECT <i /> MOVE</span></div>
         </div>
       </section>
 
       <footer className="landing-footer">
         <div className="landing-container">
           <div className="landing-footer-main">
-            <div className="landing-footer-brand">
-              <Brand />
-              <p>Workflow automation and AI intelligence in one connected workspace.</p>
-            </div>
-
-            <div className="landing-footer-column">
-              <span>Product</span>
-              <a href="#features">Features</a>
-              <a href="#how-it-works">How it works</a>
-              <a href="#technology">Technology</a>
-            </div>
-
-            <div className="landing-footer-column">
-              <span>Get started</span>
-              <Link to="/login">Sign in</Link>
-              <Link to="/register">Create an account</Link>
-              <a href="#product">Explore platform</a>
-            </div>
+            <div className="landing-footer-brand"><Brand /><p>Workflow automation and AI intelligence, in one connected workspace.</p></div>
+            <div className="landing-footer-column"><span>Explore</span><a href="#platform">Platform</a><a href="#capabilities">Capabilities</a><a href="#journey">How it works</a></div>
+            <div className="landing-footer-column"><span>Get started</span><Link to="/login">Sign in</Link><Link to="/register">Create an account</Link><a href="#technology">Technology</a></div>
           </div>
-          <div className="landing-footer-bottom">
-            <span>© {copyrightYear} FlowMind AI. All rights reserved.</span>
-            <span>Designed for thoughtful automation.</span>
-          </div>
+          <div className="landing-footer-bottom"><span>© {copyrightYear} FlowMind AI. All rights reserved.</span><span>DESIGN <i>·</i> CONNECT <i>·</i> MOVE FORWARD</span></div>
         </div>
       </footer>
     </main>

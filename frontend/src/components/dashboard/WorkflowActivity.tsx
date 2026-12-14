@@ -12,20 +12,24 @@ const statusStyles: Record<string, { bg: string; text: string; dot: string }> = 
   running: { bg: 'bg-status-info/10', text: 'text-status-info', dot: 'bg-status-info' },
   failed: { bg: 'bg-status-error/10', text: 'text-status-error', dot: 'bg-status-error' },
   pending: { bg: 'bg-status-warning/10', text: 'text-status-warning', dot: 'bg-status-warning' },
+  cancelled: { bg: 'bg-bg-elevated', text: 'text-fm-text-muted', dot: 'bg-fm-text-muted' },
 };
 
 function formatDuration(ms?: number): string {
-  if (!ms) return '—';
+  if (ms == null || !Number.isFinite(ms)) return '—';
   if (ms < 1000) return `${ms}ms`;
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
 function formatTime(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString('en-US', {
-      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-    });
-  } catch { return iso; }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 export default function WorkflowActivity({ data, isLoading }: WorkflowActivityProps) {
@@ -70,14 +74,15 @@ export default function WorkflowActivity({ data, isLoading }: WorkflowActivityPr
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-x-auto">
-          <table className="h-full w-full text-sm">
+          <table className="fm-dash-activity-table h-full w-full text-sm">
+            <caption className="sr-only">Recent workflow execution activity</caption>
             <thead>
               <tr className="border-b border-border-default">
-                <th className="text-left px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Workflow</th>
-                <th className="text-left px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Status</th>
-                <th className="text-left px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Triggered</th>
-                <th className="text-left px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Duration</th>
-                <th className="text-right px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Runs</th>
+                <th scope="col" className="text-left px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Workflow</th>
+                <th scope="col" className="text-left px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Status</th>
+                <th scope="col" className="text-left px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Triggered</th>
+                <th scope="col" className="text-left px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Duration</th>
+                <th scope="col" className="text-right px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Runs</th>
               </tr>
             </thead>
             <tbody>

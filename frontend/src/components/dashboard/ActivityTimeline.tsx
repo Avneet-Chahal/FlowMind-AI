@@ -13,19 +13,33 @@ const typeConfig: Record<string, { icon: typeof Workflow; color: string }> = {
   agent_configured: { icon: Bot, color: '#60A5FA' },
   document_uploaded: { icon: FileText, color: '#22D3EE' },
   workflow_executed: { icon: Zap, color: '#C4B5FD' },
+  workflow_completed: { icon: Zap, color: '#34D399' },
+  workflow_failed: { icon: Zap, color: '#FB7185' },
+  workflow_running: { icon: Zap, color: '#60A5FA' },
+  workflow_cancelled: { icon: Zap, color: '#AAB6D0' },
 };
 
 function timeAgo(iso: string): string {
-  try {
-    const diff = Date.now() - new Date(iso).getTime();
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return 'Just now';
-    if (mins < 60) return `${mins}m ago`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours}h ago`;
-    const days = Math.floor(hours / 24);
-    return `${days}d ago`;
-  } catch { return ''; }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Time unavailable';
+  const mins = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+function formatTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Time unavailable';
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 export default function ActivityTimeline({ data, isLoading }: ActivityTimelineProps) {
@@ -82,12 +96,12 @@ export default function ActivityTimeline({ data, isLoading }: ActivityTimelinePr
           <p className="text-xs text-fm-text-muted mt-1">Activity will appear here as you use FlowMind AI.</p>
         </div>
       ) : (
-        <div className="min-h-0 max-h-[380px] flex-1 space-y-4 overflow-y-auto pr-1">
+        <div className="fm-dash-timeline min-h-0 max-h-[380px] flex-1 space-y-4 overflow-y-auto pr-1">
           {recentActivity.map((event, i) => {
             const cfg = typeConfig[event.type] ?? typeConfig.workflow_created;
             const IconComp = cfg.icon;
             return (
-              <div key={event.id} className="flex gap-3">
+              <div key={event.id} className="fm-dash-timeline-item flex gap-3">
                 <div className="relative flex-shrink-0">
                   <div
                     className="w-8 h-8 rounded-lg flex items-center justify-center"
@@ -102,7 +116,13 @@ export default function ActivityTimeline({ data, isLoading }: ActivityTimelinePr
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-fm-text-primary leading-tight">{event.title}</p>
                   <p className="text-xs text-fm-text-muted mt-0.5">{event.description}</p>
-                  <p className="text-xs text-fm-text-muted mt-1">{timeAgo(event.timestamp)}</p>
+                  <time
+                    className="mt-1 block text-xs text-fm-text-muted"
+                    dateTime={event.timestamp}
+                    title={formatTimestamp(event.timestamp)}
+                  >
+                    {timeAgo(event.timestamp)}
+                  </time>
                 </div>
               </div>
             );

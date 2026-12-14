@@ -14,28 +14,24 @@ export default function MetricsGrid({ data, isLoading }: MetricsGridProps) {
       value: data?.totalWorkflows ?? 0,
       icon: Workflow,
       accentColor: '#A78BFA',
-      glowColor: 'rgba(139, 92, 246, 0.2)',
     },
     {
       label: 'Active AI Agents',
       value: data?.activeAgents ?? 0,
       icon: Bot,
       accentColor: '#60A5FA',
-      glowColor: 'rgba(59, 130, 246, 0.2)',
     },
     {
       label: 'Successful Executions',
       value: data?.successfulExecutions ?? 0,
       icon: CheckCircle2,
       accentColor: '#22D3EE',
-      glowColor: 'rgba(34, 211, 238, 0.2)',
     },
     {
       label: 'Total Documents',
       value: data?.totalDocuments ?? 0,
       icon: FileText,
       accentColor: '#C4B5FD',
-      glowColor: 'rgba(167, 139, 250, 0.2)',
     },
   ];
 

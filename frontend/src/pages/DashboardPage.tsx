@@ -46,8 +46,38 @@ export default function DashboardPage() {
     load();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    async function refreshExecutions() {
+      if (document.visibilityState === 'hidden') return;
+      try {
+        const latestExecutions = await fetchExecutionAnalytics();
+        if (active) {
+          setExecutions(latestExecutions);
+          setExecutionError(null);
+        }
+      } catch {
+        if (active) {
+          setExecutionError('Unable to refresh workflow execution data. The last loaded results are shown.');
+        }
+      }
+    }
+
+    const intervalId = window.setInterval(() => void refreshExecutions(), 30_000);
+    window.addEventListener('focus', refreshExecutions);
+    document.addEventListener('visibilitychange', refreshExecutions);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', refreshExecutions);
+      document.removeEventListener('visibilitychange', refreshExecutions);
+    };
+  }, []);
+
   return (
-    <div className="fm-dashboard mx-auto w-full max-w-[1500px] space-y-6 p-4 sm:p-6 xl:p-8">
+    <div className="fm-dashboard mx-auto w-full max-w-[1560px] space-y-6 p-4 sm:space-y-7 sm:p-6 xl:p-8">
       <WelcomeSection />
       <MetricsGrid data={overview} isLoading={loading} />
 

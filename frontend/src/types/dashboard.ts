@@ -20,7 +20,7 @@ export interface DashboardOverview {
 export interface WorkflowActivity {
   id: string;
   name: string;
-  status: 'completed' | 'running' | 'failed' | 'pending';
+  status: 'completed' | 'running' | 'failed' | 'pending' | 'cancelled';
   triggeredAt: string;
   duration?: number;
   executionCount: number;
@@ -35,7 +35,15 @@ export interface ExecutionDataPoint {
 
 export interface ActivityEvent {
   id: string;
-  type: 'workflow_created' | 'agent_configured' | 'document_uploaded' | 'workflow_executed';
+  type:
+    | 'workflow_created'
+    | 'agent_configured'
+    | 'document_uploaded'
+    | 'workflow_executed'
+    | 'workflow_completed'
+    | 'workflow_failed'
+    | 'workflow_running'
+    | 'workflow_cancelled';
   title: string;
   description: string;
   timestamp: string;
