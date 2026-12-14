@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   User as UserIcon,
   Shield,
@@ -32,52 +32,29 @@ import {
   deleteUser,
   getAdminErrorMessage,
 } from '@/services/adminService';
+import { changePasswordApi, getAuthErrorMessage } from '@/services/auth';
+import { getPasswordChangeValidationError } from '@/services/passwordChangeValidation.js';
+import {
+  fetchExecutionPreferences,
+  getSettingsErrorMessage,
+  saveExecutionPreferences,
+} from '@/services/settingsService';
+import type {
+  ExecutionPreferences,
+  ExecutionPreferencesUpdate,
+} from '@/services/executionPreferences.js';
+import {
+  createExecutionPreferencesPayload,
+  EXECUTION_TIMEOUT_OPTIONS,
+} from '@/services/executionPreferences.js';
 import type { User } from '@/types';
+import '@/styles/settings.css';
 
 type SettingsTab = 'profile' | 'security' | 'sessions' | 'preferences' | 'admin';
 
-interface SessionItem {
-  id: string;
-  device: string;
-  browser: string;
-  ip: string;
-  location: string;
-  lastActive: string;
-  isCurrent: boolean;
-}
-
-const INITIAL_SESSIONS: SessionItem[] = [
-  {
-    id: 'sess_1',
-    device: 'Windows PC (Workstation)',
-    browser: 'Chrome 131.0',
-    ip: '192.168.1.45 (Local Gateway)',
-    location: 'San Francisco, CA, US',
-    lastActive: 'Active now',
-    isCurrent: true,
-  },
-  {
-    id: 'sess_2',
-    device: 'MacBook Pro 16"',
-    browser: 'Safari 18.1',
-    ip: '74.125.210.12',
-    location: 'New York, NY, US',
-    lastActive: '3 hours ago',
-    isCurrent: false,
-  },
-  {
-    id: 'sess_3',
-    device: 'iPhone 16 Pro',
-    browser: 'FlowMind Mobile Web',
-    ip: '172.56.21.89',
-    location: 'San Jose, CA, US',
-    lastActive: 'Yesterday at 18:42',
-    isCurrent: false,
-  },
-];
-
 export default function SettingsPage() {
-  const { user } = useAuthStore();
+  const { user, token, isAuthenticated, logout } = useAuthStore();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Active Tab from query param or default
@@ -111,49 +88,106 @@ export default function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
-  function handleChangePassword(e: FormEvent) {
+  async function handleChangePassword(e: FormEvent) {
     e.preventDefault();
-    if (!currentPassword) {
-      toast.error('Please enter your current password.');
+    const validationError = getPasswordChangeValidationError(
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    );
+    if (validationError) {
+      toast.error(validationError);
       return;
     }
-    if (newPassword.length < 8) {
-      toast.error('New password must be at least 8 characters long.');
+    setIsChangingPassword(true);
+    try {
+      await changePasswordApi({ currentPassword, newPassword });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success('Password changed successfully.');
+    } catch (error: unknown) {
+      toast.error(getAuthErrorMessage(error, 'Password change failed.'));
+    } finally {
+      setIsChangingPassword(false);
+    }
+  }
+
+  const hasCurrentSession = Boolean(isAuthenticated && user && token);
+
+  async function handleSignOutCurrentSession() {
+    try {
+      await logout();
+      toast.success('Signed out of this browser session.');
+      navigate('/login', { replace: true });
+    } catch {
+      toast.error('Could not clear this browser session.');
+    }
+  }
+
+  const [executionPreferences, setExecutionPreferences] =
+    useState<ExecutionPreferences | null>(null);
+  const [isSavingPreferences, setIsSavingPreferences] = useState(false);
+  const [preferencesError, setPreferencesError] = useState<string | null>(null);
+  const [preferencesSaveError, setPreferencesSaveError] = useState<string | null>(null);
+  const isLoadingPreferences =
+    activeTab === 'preferences' && executionPreferences === null && preferencesError === null;
+
+  const loadExecutionPreferences = useCallback(async () => {
+    try {
+      const saved = await fetchExecutionPreferences();
+      setExecutionPreferences(saved);
+      setPreferencesError(null);
+    } catch (error: unknown) {
+      setExecutionPreferences(null);
+      setPreferencesError(
+        getSettingsErrorMessage(error, 'Could not load saved execution preferences.'),
+      );
+    }
+  }, []);
+
+  function retryLoadExecutionPreferences() {
+    setPreferencesError(null);
+    void loadExecutionPreferences();
+  }
+
+  useEffect(() => {
+    if (activeTab === 'preferences') {
+      void loadExecutionPreferences();
+    }
+  }, [activeTab, loadExecutionPreferences]);
+
+  async function handleSavePreferences() {
+    if (!executionPreferences) return;
+    let payload: ExecutionPreferencesUpdate;
+    try {
+      payload = createExecutionPreferencesPayload(
+        executionPreferences.autoRetry,
+        executionPreferences.defaultTimeoutSeconds,
+      );
+    } catch (error: unknown) {
+      setPreferencesSaveError(
+        getSettingsErrorMessage(error, 'Execution preferences are invalid.'),
+      );
       return;
     }
-    if (newPassword !== confirmPassword) {
-      toast.error('New passwords do not match.');
-      return;
+
+    setIsSavingPreferences(true);
+    setPreferencesSaveError(null);
+    try {
+      const saved = await saveExecutionPreferences(payload);
+      setExecutionPreferences(saved);
+      toast.success('Execution preferences saved.');
+    } catch (error: unknown) {
+      const message = getSettingsErrorMessage(error, 'Could not save execution preferences.');
+      setPreferencesSaveError(message);
+      toast.error(message);
+    } finally {
+      setIsSavingPreferences(false);
     }
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    toast.success('Password changed successfully.');
   }
-
-  // --- Session State ---
-  const [sessions, setSessions] = useState<SessionItem[]>(INITIAL_SESSIONS);
-
-  function handleRevokeSession(id: string) {
-    setSessions((prev) => prev.filter((s) => s.id !== id));
-    toast.success('Session revoked.');
-  }
-
-  function handleRevokeAllOther() {
-    setSessions((prev) => prev.filter((s) => s.isCurrent));
-    toast.success('All other sessions terminated.');
-  }
-
-  // --- Preferences State ---
-  const [prefs, setPrefs] = useState({
-    emailDigest: true,
-    errorAlerts: true,
-    autoRetry: true,
-    defaultTimeout: '60',
-    themeMode: 'dark-graphite-emerald',
-  });
 
   // --- Admin User Management State ---
   const [usersList, setUsersList] = useState<User[]>([]);
@@ -266,12 +300,12 @@ export default function SettingsPage() {
     .slice(0, 2) || 'AD';
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-5 sm:p-6 lg:p-8">
+    <div className="fm-settings-page mx-auto w-full max-w-[1500px] space-y-6 p-4 sm:p-6 xl:p-8">
       {/* Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="fm-settings-header flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-brand-emerald/15 text-brand-mint">
+            <span className="fm-settings-header-icon flex h-6 w-6 items-center justify-center rounded-lg bg-brand-emerald/15 text-brand-mint">
               <Sliders size={14} />
             </span>
             <p className="text-sm font-medium text-brand-emerald">Account & Workspace</p>
@@ -286,7 +320,7 @@ export default function SettingsPage() {
       </header>
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-border-default overflow-x-auto scrollbar-none pb-px">
+      <div className="fm-settings-tabs flex items-center gap-2 border-b border-border-default overflow-x-auto scrollbar-none pb-px">
         {[
           { id: 'profile', label: 'Profile', icon: UserIcon },
           { id: 'security', label: 'Password & Security', icon: KeyRound },
@@ -323,11 +357,11 @@ export default function SettingsPage() {
 
       {/* TAB 1: Profile Details */}
       {activeTab === 'profile' && (
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <section className="fm-settings-profile-grid grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Profile Card */}
-          <div className="rounded-2xl border border-border-default bg-bg-card p-6 flex flex-col items-center text-center space-y-4">
+          <div className="fm-settings-profile-summary rounded-2xl border border-border-default bg-bg-card p-6 flex flex-col items-center text-center space-y-4">
             <div className="relative">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-brand-emerald via-brand-forest to-[#047857] flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-brand-emerald via-brand-forest to-brand-cobalt flex items-center justify-center text-white text-2xl font-bold shadow-lg">
                 {initials}
               </div>
               <span className="absolute bottom-0 right-0 p-1.5 bg-bg-card rounded-full border border-border-default text-brand-mint">
@@ -366,7 +400,7 @@ export default function SettingsPage() {
           </div>
 
           {/* Edit Form */}
-          <div className="lg:col-span-2 rounded-2xl border border-border-default bg-bg-card p-6 space-y-6">
+          <div className="fm-settings-card fm-settings-profile-form lg:col-span-2 rounded-2xl border border-border-default bg-bg-card p-6 space-y-6">
             <div>
               <h2 className="text-base font-bold text-fm-text-primary">Personal Details</h2>
               <p className="text-xs text-fm-text-muted mt-0.5">
@@ -402,9 +436,9 @@ export default function SettingsPage() {
 
       {/* TAB 2: Password & Security */}
       {activeTab === 'security' && (
-        <section className="max-w-2xl space-y-6">
+        <section className="fm-settings-security-section max-w-2xl space-y-6">
           {/* Change Password Card */}
-          <div className="rounded-2xl border border-border-default bg-bg-card p-6 space-y-5">
+          <div className="fm-settings-card rounded-2xl border border-border-default bg-bg-card p-6 space-y-5">
             <div>
               <h2 className="text-base font-bold text-fm-text-primary">Change Password</h2>
               <p className="text-xs text-fm-text-muted mt-0.5">
@@ -438,6 +472,8 @@ export default function SettingsPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Enter new strong password"
+                  minLength={8}
+                  maxLength={128}
                   required
                 />
                 <button
@@ -455,17 +491,20 @@ export default function SettingsPage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirm your new password"
+                maxLength={128}
                 required
               />
 
               <div className="flex justify-end pt-2">
-                <Button type="submit">Update Password</Button>
+                <Button type="submit" isLoading={isChangingPassword}>
+                  {isChangingPassword ? 'Updating Password…' : 'Update Password'}
+                </Button>
               </div>
             </form>
           </div>
 
           {/* Two-Factor Authentication */}
-          <div className="rounded-2xl border border-border-default bg-bg-card p-6 flex items-start justify-between gap-4">
+          <div className="fm-settings-card fm-settings-unavailable-card rounded-2xl border border-border-default bg-bg-card p-6 flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Shield size={16} className="text-brand-emerald" />
@@ -474,40 +513,25 @@ export default function SettingsPage() {
                 </h3>
               </div>
               <p className="text-xs text-fm-text-muted max-w-md leading-relaxed">
-                Add an extra layer of security requiring TOTP authenticator verification on login.
+                Not implemented. TOTP setup, secret generation, QR verification, and login enforcement are not available.
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setTwoFactorEnabled(!twoFactorEnabled);
-                toast.success(
-                  twoFactorEnabled ? '2FA disabled.' : '2FA enabled. Authenticator app linked.'
-                );
-              }}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                twoFactorEnabled ? 'bg-brand-emerald' : 'bg-bg-elevated'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  twoFactorEnabled ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
+            <span className="shrink-0 rounded-full border border-border-default bg-bg-elevated px-2.5 py-1 text-[10px] font-mono font-bold uppercase text-fm-text-muted">
+              Not Implemented
+            </span>
           </div>
         </section>
       )}
 
       {/* TAB 3: Active Sessions */}
       {activeTab === 'sessions' && (
-        <section className="space-y-6">
+        <section className="fm-settings-sessions-section space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-fm-text-primary">Logged-In Sessions</h2>
               <p className="text-xs text-fm-text-muted mt-0.5">
-                Review devices and browser sessions currently authenticated with your JWT credentials.
+                The backend uses stateless JWT authentication and does not maintain a session registry.
               </p>
             </div>
 
@@ -515,135 +539,191 @@ export default function SettingsPage() {
               type="button"
               variant="secondary"
               size="sm"
-              onClick={handleRevokeAllOther}
+              disabled
+              title="Other sessions cannot be revoked because the backend does not track sessions or revoke tokens."
               className="border-status-error/40 text-status-error hover:bg-status-error/15"
             >
               <LogOut size={14} />
-              Revoke All Other Sessions
+              Revoke Other Sessions (Unavailable)
             </Button>
           </div>
 
+          <p className="text-xs text-fm-text-muted">
+            Signing out clears this browser&apos;s JWT; it does not revoke the token server-side. Other JWT
+            sessions cannot be listed or revoked. Device, browser, IP, location, and last-activity metadata
+            are not recorded by the backend.
+          </p>
+
           <div className="space-y-3">
-            {sessions.map((sess) => (
-              <div
-                key={sess.id}
-                className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
-                  sess.isCurrent
-                    ? 'border-brand-emerald/40 bg-brand-emerald/[0.04]'
-                    : 'border-border-default bg-bg-card'
-                }`}
-              >
+            {hasCurrentSession ? (
+              <div className="fm-settings-card fm-settings-session-card rounded-2xl border border-brand-emerald/40 bg-brand-emerald/[0.04] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-bg-elevated text-brand-mint mt-0.5">
                     <Laptop size={18} />
                   </span>
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-fm-text-primary">{sess.device}</h3>
-                      {sess.isCurrent && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-status-success/15 border border-status-success/30 text-status-success">
-                          THIS DEVICE
-                        </span>
-                      )}
+                      <h3 className="text-sm font-bold text-fm-text-primary">
+                        Current authenticated browser session
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-status-success/15 border border-status-success/30 text-status-success">
+                        CURRENT SESSION
+                      </span>
                     </div>
                     <p className="text-xs text-fm-text-muted mt-0.5">
-                      {sess.browser} • {sess.location}
+                      Device/browser: Not recorded · IP: Not recorded · Location: Not recorded
                     </p>
                     <p className="text-[11px] font-mono text-fm-text-muted mt-1">
-                      IP: {sess.ip} • <span className="text-brand-mint">{sess.lastActive}</span>
+                      Status: Authenticated in this browser · Last activity: Not tracked
                     </p>
                   </div>
                 </div>
 
-                {!sess.isCurrent && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleRevokeSession(sess.id)}
-                    className="text-status-error hover:bg-status-error/10 hover:text-status-error self-end sm:self-center"
-                  >
-                    Revoke
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void handleSignOutCurrentSession()}
+                  className="text-status-error hover:bg-status-error/10 hover:text-status-error self-end sm:self-center"
+                >
+                  <LogOut size={14} />
+                  Sign out this browser
+                </Button>
               </div>
-            ))}
+            ) : (
+              <div className="fm-settings-card rounded-2xl border border-border-default bg-bg-card p-6 text-center">
+                <p className="text-sm font-semibold text-fm-text-primary">No current session data available</p>
+                <p className="mt-1 text-xs text-fm-text-muted">
+                  No authenticated browser token is available, and the backend does not provide persisted session records.
+                </p>
+              </div>
+            )}
           </div>
         </section>
       )}
 
       {/* TAB 4: Preferences */}
       {activeTab === 'preferences' && (
-        <section className="max-w-2xl space-y-6">
-          <div className="rounded-2xl border border-border-default bg-bg-card p-6 space-y-5">
+        <section className="fm-settings-preferences-section max-w-2xl space-y-6">
+          <div className="fm-settings-card rounded-2xl border border-border-default bg-bg-card p-6 space-y-5">
             <div>
               <h2 className="text-base font-bold text-fm-text-primary">Workspace Preferences</h2>
               <p className="text-xs text-fm-text-muted mt-0.5">
-                Configure notifications, telemetry thresholds, and execution automation policies.
+                Execution settings are saved to your account and applied to new workflow runs.
               </p>
             </div>
 
-            <div className="divide-y divide-border-default/60 text-sm space-y-4">
+            {preferencesError && (
+              <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-status-error/30 bg-status-error/10 p-3 text-xs text-status-error">
+                <span>Could not load preferences: {preferencesError}</span>
+                <Button type="button" variant="secondary" size="sm" onClick={retryLoadExecutionPreferences}>
+                  Retry
+                </Button>
+              </div>
+            )}
+            {preferencesSaveError && (
+              <p role="alert" className="rounded-xl border border-status-error/30 bg-status-error/10 p-3 text-xs text-status-error">
+                {preferencesSaveError}
+              </p>
+            )}
+
+            <div className="fm-settings-preference-list divide-y divide-border-default/60 text-sm space-y-4">
               <div className="flex items-center justify-between pt-4">
                 <div>
                   <p className="font-semibold text-fm-text-primary">Weekly Analytics Digest</p>
-                  <p className="text-xs text-fm-text-muted">Receive email updates on pipeline throughput and failures.</p>
+                  <p className="text-xs text-fm-text-muted">
+                    Email scheduling and digest delivery are not implemented.
+                  </p>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={prefs.emailDigest}
-                  onChange={(e) => setPrefs({ ...prefs, emailDigest: e.target.checked })}
-                  className="h-4 w-4 rounded border-border-default bg-bg-input accent-[#10B981] cursor-pointer"
-                />
+                <span className="rounded-full border border-border-default bg-bg-elevated px-2.5 py-1 text-[10px] font-mono font-bold uppercase text-fm-text-muted">
+                  Unavailable
+                </span>
               </div>
 
               <div className="flex items-center justify-between pt-4">
                 <div>
                   <p className="font-semibold text-fm-text-primary">Incident Alerts Notification</p>
-                  <p className="text-xs text-fm-text-muted">Immediate alert when a critical node halts execution.</p>
+                  <p className="text-xs text-fm-text-muted">
+                    No incident alert delivery service is configured.
+                  </p>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={prefs.errorAlerts}
-                  onChange={(e) => setPrefs({ ...prefs, errorAlerts: e.target.checked })}
-                  className="h-4 w-4 rounded border-border-default bg-bg-input accent-[#10B981] cursor-pointer"
-                />
+                <span className="rounded-full border border-border-default bg-bg-elevated px-2.5 py-1 text-[10px] font-mono font-bold uppercase text-fm-text-muted">
+                  Unavailable
+                </span>
               </div>
 
               <div className="flex items-center justify-between pt-4">
                 <div>
                   <p className="font-semibold text-fm-text-primary">Auto-Retry on Transient Failures</p>
-                  <p className="text-xs text-fm-text-muted">Automatically retry network-related node failures up to 3 times.</p>
+                  <p className="text-xs text-fm-text-muted">
+                    Retry transient HTTP-action failures up to 3 times after the initial attempt.
+                  </p>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={prefs.autoRetry}
-                  onChange={(e) => setPrefs({ ...prefs, autoRetry: e.target.checked })}
-                  className="h-4 w-4 rounded border-border-default bg-bg-input accent-[#10B981] cursor-pointer"
-                />
+                {executionPreferences ? (
+                  <input
+                    type="checkbox"
+                    aria-label="Auto-retry transient HTTP action failures"
+                    checked={executionPreferences.autoRetry}
+                    disabled={isLoadingPreferences || Boolean(preferencesError) || isSavingPreferences}
+                    onChange={(e) => {
+                      setExecutionPreferences({
+                        ...executionPreferences,
+                        autoRetry: e.target.checked,
+                      });
+                      setPreferencesSaveError(null);
+                    }}
+                    className="h-4 w-4 rounded border-border-default bg-bg-input accent-brand-emerald cursor-pointer disabled:cursor-not-allowed"
+                  />
+                ) : (
+                  <span className="text-xs text-fm-text-muted">
+                    {isLoadingPreferences ? 'Loading…' : 'Unavailable'}
+                  </span>
+                )}
               </div>
 
               <div className="pt-4 flex items-center justify-between">
                 <div>
-                  <p className="font-semibold text-fm-text-primary">Default Execution Timeout</p>
-                  <p className="text-xs text-fm-text-muted">Maximum duration before an asynchronous pipeline is halted.</p>
+                  <p className="font-semibold text-fm-text-primary">Default Workflow Execution Timeout</p>
+                  <p className="text-xs text-fm-text-muted">
+                    Maximum total runtime for a workflow run, enforced by the backend.
+                  </p>
                 </div>
                 <select
-                  value={prefs.defaultTimeout}
-                  onChange={(e) => setPrefs({ ...prefs, defaultTimeout: e.target.value })}
+                  aria-label="Default workflow execution timeout"
+                  value={executionPreferences?.defaultTimeoutSeconds ?? ''}
+                  disabled={!executionPreferences || isLoadingPreferences || Boolean(preferencesError) || isSavingPreferences}
+                  onChange={(e) => {
+                    if (!executionPreferences) return;
+                    setExecutionPreferences({
+                      ...executionPreferences,
+                      defaultTimeoutSeconds: Number(e.target.value),
+                    });
+                    setPreferencesSaveError(null);
+                  }}
                   className="rounded-lg border border-border-default bg-bg-input px-3 py-1.5 text-xs text-fm-text-primary outline-none focus:border-brand-emerald cursor-pointer"
                 >
-                  <option value="30">30 seconds</option>
-                  <option value="60">60 seconds</option>
-                  <option value="120">120 seconds</option>
-                  <option value="300">5 minutes</option>
+                  {!executionPreferences && (
+                    <option value="">
+                      {isLoadingPreferences ? 'Loading…' : 'Unavailable'}
+                    </option>
+                  )}
+                  {EXECUTION_TIMEOUT_OPTIONS.map((seconds) => (
+                    <option key={seconds} value={seconds}>
+                      {seconds === 300 ? '5 minutes' : `${seconds} seconds`}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
 
             <div className="flex justify-end pt-4 border-t border-border-default">
-              <Button type="button" onClick={() => toast.success('Preferences saved.')}>
-                Save Preferences
+              <Button
+                type="button"
+                onClick={() => void handleSavePreferences()}
+                disabled={!executionPreferences || isLoadingPreferences || Boolean(preferencesError)}
+                isLoading={isSavingPreferences}
+              >
+                {isSavingPreferences ? 'Saving Preferences…' : 'Save Preferences'}
               </Button>
             </div>
           </div>
@@ -663,7 +743,7 @@ export default function SettingsPage() {
               </p>
             </div>
           ) : (
-            <section className="space-y-6">
+            <section className="fm-settings-admin-section space-y-6">
               {/* Admin Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -682,7 +762,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Filter Toolbar & Actions */}
-              <div className="rounded-2xl border border-border-default bg-bg-card p-4 flex flex-col sm:flex-row items-center gap-3">
+              <div className="fm-settings-admin-filters rounded-2xl border border-border-default bg-bg-card p-4 flex flex-col sm:flex-row items-center gap-3">
                 <div className="relative flex-1 w-full">
                   <Search
                     size={16}
@@ -746,7 +826,7 @@ export default function SettingsPage() {
               )}
 
               {/* Users Table */}
-              <div className="rounded-2xl border border-border-default bg-bg-card overflow-hidden shadow-sm">
+              <div className="fm-settings-admin-table rounded-2xl border border-border-default bg-bg-card overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-border-default bg-bg-elevated/40 text-xs font-semibold uppercase tracking-wider text-fm-text-muted select-none">
@@ -883,7 +963,7 @@ export default function SettingsPage() {
           {/* Delete User Confirmation Modal */}
           {deletingUser && (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+              className="fm-settings-modal-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
               onMouseDown={(e) => {
                 if (e.target === e.currentTarget && !isDeleting) setDeletingUser(null);
               }}
@@ -891,7 +971,7 @@ export default function SettingsPage() {
               <div
                 role="dialog"
                 aria-modal="true"
-                className="my-auto w-full max-w-md rounded-2xl border border-border-default bg-bg-card p-6 shadow-2xl space-y-4"
+                className="fm-settings-modal my-auto w-full max-w-md rounded-2xl border border-border-default bg-bg-card p-6 shadow-2xl space-y-4"
               >
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-status-error/15 text-status-error">
@@ -939,7 +1019,7 @@ export default function SettingsPage() {
           {/* Invite User Modal */}
           {showInviteModal && (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+              className="fm-settings-modal-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
               onMouseDown={(e) => {
                 if (e.target === e.currentTarget) setShowInviteModal(false);
               }}
@@ -947,7 +1027,7 @@ export default function SettingsPage() {
               <div
                 role="dialog"
                 aria-modal="true"
-                className="my-auto w-full max-w-md rounded-2xl border border-border-default bg-bg-card p-6 shadow-2xl space-y-5"
+                className="fm-settings-modal my-auto w-full max-w-md rounded-2xl border border-border-default bg-bg-card p-6 shadow-2xl space-y-5"
               >
                 <div className="flex items-center justify-between border-b border-border-default pb-3">
                   <h3 className="text-base font-bold text-fm-text-primary">

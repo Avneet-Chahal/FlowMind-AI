@@ -32,6 +32,26 @@ import {
   type KnowledgeBaseModel,
   type KnowledgeDocumentModel,
 } from '@/services/knowledgeService';
+import '@/styles/knowledge.css';
+
+const documentStatusStyles: Record<KnowledgeDocumentModel['status'], string> = {
+  indexed: 'border-status-success/30 bg-status-success/15 text-status-success',
+  indexing: 'border-brand-emerald/30 bg-brand-emerald/15 text-brand-mint',
+  deleted: 'border-border-default bg-bg-elevated text-fm-text-muted',
+  error: 'border-status-error/30 bg-status-error/15 text-status-error',
+};
+
+const documentStatusLabels: Record<KnowledgeDocumentModel['status'], string> = {
+  indexed: 'Indexed',
+  indexing: 'Indexing…',
+  deleted: 'Deleted',
+  error: 'Error',
+};
+
+function getDocumentFileType(filename: string): string {
+  const extension = filename.split('.').pop();
+  return extension && extension !== filename ? extension.toUpperCase() : 'File';
+}
 
 export default function KnowledgePage() {
   const userId = useAuthStore((state) => state.user?.id);
@@ -64,7 +84,6 @@ export default function KnowledgePage() {
   // Create KB Modal State
   const [createKbModalOpen, setCreateKbModalOpen] = useState(false);
   const [newKbName, setNewKbName] = useState('');
-  const [newKbExternalId, setNewKbExternalId] = useState('');
   const [isCreatingKb, setIsCreatingKb] = useState(false);
 
   // Active knowledge base
@@ -250,11 +269,9 @@ export default function KnowledgePage() {
     try {
       const newBase = await createKnowledgeBase({
         name: newKbName.trim(),
-        externalId: newKbExternalId.trim() || undefined,
       });
       toast.success(`Created knowledge base "${newBase.name}".`);
       setNewKbName('');
-      setNewKbExternalId('');
       setCreateKbModalOpen(false);
       await loadKnowledgeBases();
       setSelectedBaseId(newBase.id);
@@ -273,12 +290,12 @@ export default function KnowledgePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-5 sm:p-6 lg:p-8">
+    <div className="fm-knowledge-page mx-auto w-full max-w-[1500px] space-y-6 p-4 sm:p-6 xl:p-8">
       {/* Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="fm-knowledge-header flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-brand-emerald/15 text-brand-mint">
+            <span className="fm-knowledge-header-icon flex h-6 w-6 items-center justify-center rounded-lg bg-brand-emerald/15 text-brand-mint">
               <Database size={14} />
             </span>
             <p className="text-sm font-medium text-brand-emerald">Vector Knowledge Store</p>
@@ -291,7 +308,7 @@ export default function KnowledgePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="fm-knowledge-header-actions flex items-center gap-2.5">
           <Button
             type="button"
             variant="secondary"
@@ -304,7 +321,7 @@ export default function KnowledgePage() {
 
           <Link
             to="/playground"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-emerald via-brand-forest to-[#047857] px-4 py-2 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(16,185,129,0.25)] hover:brightness-110 transition-all cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-emerald via-brand-forest to-brand-cobalt px-4 py-2 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(124,58,237,0.25)] hover:brightness-110 transition-all cursor-pointer"
           >
             <Sparkles size={15} />
             Query in AI Playground
@@ -316,7 +333,7 @@ export default function KnowledgePage() {
       {pageError && (
         <div
           role="alert"
-          className="flex items-center justify-between rounded-xl border border-status-error/30 bg-status-error/10 p-4 text-xs text-status-error"
+          className="fm-knowledge-error flex items-center justify-between rounded-xl border border-status-error/30 bg-status-error/10 p-4 text-xs text-status-error"
         >
           <div className="flex items-center gap-2">
             <AlertCircle size={16} className="shrink-0" />
@@ -335,7 +352,7 @@ export default function KnowledgePage() {
       )}
 
       {/* Knowledge Base Selection Cards */}
-      <section className="space-y-3">
+      <section className="fm-knowledge-bases space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-fm-text-muted">
             Knowledge Bases ({knowledgeBases.length})
@@ -348,27 +365,26 @@ export default function KnowledgePage() {
         </div>
 
         {isLoadingBases ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="fm-knowledge-base-grid grid grid-cols-1 md:grid-cols-3 gap-4">
             {[1, 2, 3].map((idx) => (
               <div
                 key={idx}
-                className="h-32 rounded-2xl border border-border-default bg-bg-card p-5 animate-pulse"
+                className="fm-knowledge-base-skeleton h-32 rounded-2xl border border-border-default bg-bg-card p-5 animate-pulse"
               />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="fm-knowledge-base-grid grid grid-cols-1 md:grid-cols-3 gap-4">
             {knowledgeBases.map((kb) => {
               const isSelected = activeBase?.id === kb.id;
               return (
                 <div
                   key={kb.id}
                   onClick={() => setSelectedBaseId(kb.id)}
-                  className={`rounded-2xl border p-5 cursor-pointer transition-all relative flex flex-col justify-between space-y-3 ${
-                    isSelected
-                      ? 'border-brand-emerald bg-brand-emerald/[0.08] shadow-md'
-                      : 'border-border-default bg-bg-card hover:border-border-hover'
-                  }`}
+                  className={`fm-knowledge-base-card rounded-2xl border p-5 cursor-pointer transition-all relative flex flex-col justify-between space-y-3 ${isSelected
+                    ? 'border-brand-emerald bg-brand-emerald/[0.08] shadow-md'
+                    : 'border-border-default bg-bg-card hover:border-border-hover'
+                    }`}
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -409,7 +425,7 @@ export default function KnowledgePage() {
       </section>
 
       {/* Drag-and-Drop Ingestion Area */}
-      <section className="space-y-2">
+      <section className="fm-knowledge-upload-section space-y-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-fm-text-muted">
           Document Ingestion ({activeBase?.name || 'Knowledge Base'})
         </h2>
@@ -418,11 +434,10 @@ export default function KnowledgePage() {
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className={`relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
-            isDragging
-              ? 'border-brand-emerald bg-brand-emerald/10 scale-[0.99]'
-              : 'border-border-default bg-bg-card hover:border-brand-emerald/50'
-          }`}
+          className={`fm-knowledge-dropzone relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all ${isDragging
+            ? 'border-brand-emerald bg-brand-emerald/10 scale-[0.99]'
+            : 'border-border-default bg-bg-card hover:border-brand-emerald/50'
+            }`}
         >
           <input
             type="file"
@@ -433,7 +448,7 @@ export default function KnowledgePage() {
             disabled={isUploading || !activeBase}
           />
 
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-emerald/15 text-brand-mint mb-3">
+          <span className="fm-knowledge-upload-icon flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-emerald/15 text-brand-mint mb-3">
             <UploadCloud size={24} className={isUploading ? 'animate-bounce' : ''} />
           </span>
 
@@ -446,9 +461,8 @@ export default function KnowledgePage() {
 
           <label
             htmlFor="file-upload-input"
-            className={`mt-4 inline-flex items-center gap-2 rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 px-4 py-2 text-xs font-semibold text-brand-mint hover:bg-brand-emerald/20 transition-all cursor-pointer ${
-              isUploading || !activeBase ? 'pointer-events-none opacity-50' : ''
-            }`}
+            className={`mt-4 inline-flex items-center gap-2 rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 px-4 py-2 text-xs font-semibold text-brand-mint hover:bg-brand-emerald/20 transition-all cursor-pointer ${isUploading || !activeBase ? 'pointer-events-none opacity-50' : ''
+              }`}
           >
             <UploadCloud size={14} />
             Browse from Computer
@@ -472,8 +486,8 @@ export default function KnowledgePage() {
       </section>
 
       {/* Indexed Documents Table */}
-      <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="fm-documents-section space-y-4">
+        <div className="fm-documents-toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <FileText size={16} className="text-brand-emerald" />
             <h2 className="text-base font-bold text-fm-text-primary">
@@ -505,13 +519,16 @@ export default function KnowledgePage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border-default bg-bg-card overflow-hidden shadow-sm">
+        <div className="fm-documents-table-panel rounded-2xl border border-border-default bg-bg-card overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="fm-documents-table w-full text-left text-sm">
               <thead className="border-b border-border-default bg-bg-secondary/60 text-xs font-semibold uppercase tracking-wider text-fm-text-muted">
                 <tr>
                   <th scope="col" className="px-5 py-3.5">
                     Document
+                  </th>
+                  <th scope="col" className="px-4 py-3.5">
+                    Type
                   </th>
                   <th scope="col" className="px-4 py-3.5">
                     External ID
@@ -523,7 +540,10 @@ export default function KnowledgePage() {
                     Status
                   </th>
                   <th scope="col" className="px-4 py-3.5">
-                    Updated At
+                    Uploaded
+                  </th>
+                  <th scope="col" className="px-4 py-3.5">
+                    Updated
                   </th>
                   <th scope="col" className="px-5 py-3.5 text-right">
                     Actions
@@ -533,9 +553,12 @@ export default function KnowledgePage() {
               <tbody className="divide-y divide-border-default/60">
                 {isLoadingDocs ? (
                   Array.from({ length: 3 }).map((_, idx) => (
-                    <tr key={`skel_${idx}`} className="animate-pulse">
+                    <tr key={`skel_${idx}`} className="fm-document-skeleton-row animate-pulse">
                       <td className="px-5 py-4">
                         <div className="h-4 w-40 bg-bg-elevated rounded" />
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="h-5 w-12 bg-bg-elevated rounded-md" />
                       </td>
                       <td className="px-4 py-4">
                         <div className="h-4 w-28 bg-bg-elevated rounded" />
@@ -549,6 +572,9 @@ export default function KnowledgePage() {
                       <td className="px-4 py-4">
                         <div className="h-4 w-24 bg-bg-elevated rounded" />
                       </td>
+                      <td className="px-4 py-4">
+                        <div className="h-4 w-24 bg-bg-elevated rounded" />
+                      </td>
                       <td className="px-5 py-4 text-right">
                         <div className="h-6 w-20 bg-bg-elevated rounded ml-auto" />
                       </td>
@@ -556,7 +582,7 @@ export default function KnowledgePage() {
                   ))
                 ) : filteredDocuments.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-14 text-center">
+                    <td colSpan={8} className="fm-documents-empty py-14 text-center">
                       <FileText size={28} className="mx-auto mb-2 opacity-40 text-brand-emerald" />
                       <p className="text-sm font-medium text-fm-text-primary">No documents found</p>
                       <p className="text-xs text-fm-text-muted mt-1">
@@ -574,16 +600,22 @@ export default function KnowledgePage() {
                     return (
                       <tr
                         key={doc.id}
-                        className="hover:bg-bg-elevated/35 transition-colors cursor-pointer"
+                        className="fm-document-row hover:bg-bg-elevated/35 transition-colors cursor-pointer"
                         onClick={() => setPreviewDoc(doc)}
                       >
-                        <td className="px-5 py-3.5 font-semibold text-fm-text-primary">
+                        <td className="fm-document-name-cell px-5 py-3.5 font-semibold text-fm-text-primary">
                           <div className="flex items-center gap-2.5">
                             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-emerald/10 text-brand-mint shrink-0">
                               <FileText size={15} />
                             </span>
                             <span className="truncate max-w-xs">{doc.filename}</span>
                           </div>
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <span className="fm-document-type inline-flex rounded-md border border-brand-emerald/20 bg-brand-emerald/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-brand-mint">
+                            {getDocumentFileType(doc.filename)}
+                          </span>
                         </td>
 
                         <td className="px-4 py-3.5 text-xs font-mono text-fm-text-muted">
@@ -595,22 +627,22 @@ export default function KnowledgePage() {
                         </td>
 
                         <td className="px-4 py-3.5">
-                          {isIndexed ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-status-success/15 border border-status-success/30 text-status-success">
+                          <span className={`fm-document-status inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${documentStatusStyles[doc.status]} ${isIndexing ? 'animate-pulse' : ''}`}>
+                            {isIndexed ? (
                               <CheckCircle2 size={11} />
-                              Indexed
-                            </span>
-                          ) : isIndexing ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-brand-emerald/15 border border-brand-emerald/30 text-brand-mint animate-pulse">
+                            ) : isIndexing ? (
                               <RefreshCw size={11} className="animate-spin" />
-                              Indexing…
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-status-error/15 border border-status-error/30 text-status-error">
+                            ) : doc.status === 'deleted' ? (
+                              <X size={11} />
+                            ) : (
                               <AlertCircle size={11} />
-                              {doc.status}
-                            </span>
-                          )}
+                            )}
+                            {documentStatusLabels[doc.status]}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-xs text-fm-text-muted font-mono whitespace-nowrap">
+                          {new Date(doc.createdAt).toLocaleDateString()}
                         </td>
 
                         <td className="px-4 py-3.5 text-xs text-fm-text-muted font-mono whitespace-nowrap">
@@ -660,7 +692,7 @@ export default function KnowledgePage() {
       {/* Document Preview Modal */}
       {previewDoc && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fm-document-preview-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setPreviewDoc(null);
           }}
@@ -668,7 +700,7 @@ export default function KnowledgePage() {
           <div
             role="dialog"
             aria-modal="true"
-            className="w-full max-w-xl overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-2xl flex flex-col max-h-[85vh]"
+            className="fm-knowledge-dialog w-full max-w-xl overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-2xl flex flex-col max-h-[85vh]"
           >
             <header className="flex items-center justify-between border-b border-border-default bg-bg-card px-5 py-4 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0 pr-3">
@@ -694,15 +726,21 @@ export default function KnowledgePage() {
               </button>
             </header>
 
-            <div className="flex items-center justify-between gap-4 px-5 py-3 bg-bg-secondary/60 border-b border-border-default text-xs shrink-0 font-mono text-fm-text-muted">
+            <div className="fm-document-preview-summary flex items-center justify-between gap-4 px-5 py-3 bg-bg-secondary/60 border-b border-border-default text-xs shrink-0 font-mono text-fm-text-muted">
               <div>
                 <span>Chunks:</span>{' '}
                 <span className="text-brand-mint font-semibold">{previewDoc.chunks}</span>
               </div>
               <div>
                 <span>Status:</span>{' '}
-                <span className="text-status-success uppercase font-semibold">
-                  {previewDoc.status}
+                <span className={`font-semibold ${documentStatusStyles[previewDoc.status]}`}>
+                  {documentStatusLabels[previewDoc.status]}
+                </span>
+              </div>
+              <div>
+                <span>Uploaded:</span>{' '}
+                <span className="text-fm-text-primary">
+                  {new Date(previewDoc.createdAt).toLocaleDateString()}
                 </span>
               </div>
               <div>
@@ -731,10 +769,12 @@ export default function KnowledgePage() {
               <div className="rounded-xl border border-border-default bg-bg-primary/80 p-4 font-mono text-xs text-fm-text-secondary leading-relaxed">
                 <p className="mb-2 text-brand-mint"># Document Record Verified</p>
                 <p>Filename: {previewDoc.filename}</p>
+                <p>File type: {getDocumentFileType(previewDoc.filename)}</p>
                 <p>Database ID: {previewDoc.id}</p>
                 <p>Chroma Collection: {activeBase?.externalId}</p>
                 <p>Chunk Partition Count: {previewDoc.chunks}</p>
-                <p>Status: {previewDoc.status}</p>
+                <p>Status: {documentStatusLabels[previewDoc.status]}</p>
+                <p>Uploaded: {new Date(previewDoc.createdAt).toLocaleDateString()}</p>
               </div>
             </div>
 
@@ -750,7 +790,7 @@ export default function KnowledgePage() {
       {/* Create Knowledge Base Modal */}
       {createKbModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fm-knowledge-create-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isCreatingKb) setCreateKbModalOpen(false);
           }}
@@ -758,7 +798,7 @@ export default function KnowledgePage() {
           <div
             role="dialog"
             aria-modal="true"
-            className="w-full max-w-md overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-2xl"
+            className="fm-knowledge-dialog w-full max-w-md overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-2xl"
           >
             <form onSubmit={handleCreateBase}>
               <div className="flex items-center justify-between border-b border-border-default px-5 py-4">
@@ -794,22 +834,6 @@ export default function KnowledgePage() {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-fm-text-secondary mb-1.5">
-                    External Collection ID (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={newKbExternalId}
-                    onChange={(e) => setNewKbExternalId(e.target.value)}
-                    placeholder="e.g. flowmind-soc2-vault (alphanumeric, dot, dash)"
-                    maxLength={128}
-                    className="w-full rounded-xl border border-border-default bg-bg-input px-3.5 py-2 text-xs text-fm-text-primary outline-none focus:border-brand-emerald font-mono"
-                  />
-                  <p className="mt-1 text-[10px] text-fm-text-muted">
-                    If omitted, defaults to your personal partition <code className="text-brand-mint">{defaultExternalId}</code>.
-                  </p>
-                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2 border-t border-border-default px-5 py-3.5">

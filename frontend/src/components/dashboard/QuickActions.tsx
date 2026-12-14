@@ -9,7 +9,7 @@ const actions = [
     icon: Workflow,
     to: '/workflows',
     gradient: 'from-brand-emerald/15 to-brand-forest/10',
-    iconColor: '#10B981',
+    iconColor: '#A78BFA',
   },
   {
     label: 'Create AI Agent',
@@ -17,7 +17,7 @@ const actions = [
     icon: Bot,
     to: '/agents',
     gradient: 'from-brand-forest/15 to-brand-emerald/10',
-    iconColor: '#34D399',
+    iconColor: '#60A5FA',
   },
   {
     label: 'Upload Document',
@@ -25,7 +25,7 @@ const actions = [
     icon: FileUp,
     to: '/knowledge',
     gradient: 'from-brand-mint/15 to-brand-emerald/10',
-    iconColor: '#6EE7B7',
+    iconColor: '#22D3EE',
   },
   {
     label: 'AI Playground',
@@ -33,7 +33,7 @@ const actions = [
     icon: MessageSquare,
     to: '/playground',
     gradient: 'from-brand-emerald/15 to-transparent',
-    iconColor: '#10B981',
+    iconColor: '#C4B5FD',
   },
 ];
 
@@ -41,13 +41,14 @@ export default function QuickActions() {
   const navigate = useNavigate();
 
   return (
-    <motion.div
+    <motion.section
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.25 }}
+      className="fm-dash-panel fm-dash-quick-actions rounded-2xl p-5"
     >
       <h2 className="text-base font-semibold text-fm-text-primary mb-3">Quick Actions</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="fm-dash-actions-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {actions.map((action, i) => (
           <motion.button
             key={action.label}
@@ -79,6 +80,6 @@ export default function QuickActions() {
           </motion.button>
         ))}
       </div>
-    </motion.div>
+    </motion.section>
   );
 }

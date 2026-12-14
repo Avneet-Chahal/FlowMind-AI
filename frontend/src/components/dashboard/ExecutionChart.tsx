@@ -1,11 +1,12 @@
 import { motion } from 'framer-motion';
-import { BarChart3, Inbox } from 'lucide-react';
+import { AlertCircle, BarChart3, Inbox } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import type { ExecutionDataPoint } from '@/types/dashboard';
 
 interface ExecutionChartProps {
   data: ExecutionDataPoint[];
   isLoading: boolean;
+  error?: string | null;
 }
 
 function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number; name: string; color: string }>; label?: string }) {
@@ -24,59 +25,78 @@ function CustomTooltip({ active, payload, label }: { active?: boolean; payload?:
   );
 }
 
-export default function ExecutionChart({ data, isLoading }: ExecutionChartProps) {
+export default function ExecutionChart({ data, isLoading, error }: ExecutionChartProps) {
   if (isLoading) {
     return (
-      <div className="rounded-2xl bg-bg-card border border-border-default p-5">
-        <div className="h-5 w-48 bg-bg-elevated rounded animate-pulse mb-6" />
-        <div className="h-56 bg-bg-elevated rounded-xl animate-pulse" />
-      </div>
+      <section className="fm-dash-panel fm-dash-execution-chart rounded-2xl bg-bg-card border border-border-default p-5" aria-labelledby="workflow-executions-title">
+        <div className="flex items-center gap-2 mb-5">
+          <BarChart3 size={18} className="text-brand-emerald" aria-hidden="true" />
+          <h2 id="workflow-executions-title" className="text-base font-semibold text-fm-text-primary">Workflow Executions</h2>
+        </div>
+        <div className="fm-dash-execution-chart-plot bg-bg-elevated rounded-xl animate-pulse" role="status" aria-label="Loading workflow execution data" />
+      </section>
     );
   }
 
   return (
-    <motion.div
+    <motion.section
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.35 }}
-      className="rounded-2xl bg-bg-card border border-border-default p-5"
+      className="fm-dash-panel fm-dash-execution-chart rounded-2xl bg-bg-card border border-border-default p-5"
+      aria-labelledby="workflow-executions-title"
     >
-      <div className="flex items-center gap-2 mb-5">
-        <BarChart3 size={18} className="text-brand-emerald" />
-        <h2 className="text-base font-semibold text-fm-text-primary">Workflow Executions</h2>
+      <div className="fm-dash-execution-chart-heading">
+        <div className="flex items-center gap-2">
+          <BarChart3 size={18} className="text-brand-emerald" aria-hidden="true" />
+          <h2 id="workflow-executions-title" className="text-base font-semibold text-fm-text-primary">Workflow Executions</h2>
+        </div>
+        {!error && data.length > 0 && (
+          <div className="fm-dash-execution-legend" aria-label="Chart legend">
+            <span><i className="fm-dash-legend-success" />Successful</span>
+            <span><i className="fm-dash-legend-failed" />Failed</span>
+          </div>
+        )}
       </div>
 
-      {data.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12">
+      {error ? (
+        <div className="fm-dash-execution-chart-state" role="alert">
+          <div className="fm-dash-execution-state-icon fm-dash-execution-state-error">
+            <AlertCircle size={21} />
+          </div>
+          <p>{error}</p>
+        </div>
+      ) : data.length === 0 ? (
+        <div className="fm-dash-execution-chart-state" role="status">
           <div className="w-12 h-12 rounded-2xl bg-bg-elevated flex items-center justify-center mb-3">
             <Inbox size={20} className="text-fm-text-muted" />
           </div>
           <p className="text-sm text-fm-text-muted">No execution data available yet</p>
         </div>
       ) : (
-        <div className="h-56">
+        <div className="fm-dash-execution-chart-plot" role="group" aria-label="Successful and failed workflow executions by date">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
+            <AreaChart accessibilityLayer data={data} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
               <defs>
                 <linearGradient id="successGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10B981" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="#10B981" stopOpacity={0} />
+                  <stop offset="0%" stopColor="#8B5CF6" stopOpacity={0.36} />
+                  <stop offset="100%" stopColor="#8B5CF6" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="failGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#F87171" stopOpacity={0.3} />
                   <stop offset="100%" stopColor="#F87171" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(16,185,129,0.08)" />
-              <XAxis dataKey="date" tick={{ fill: '#6B8071', fontSize: 11 }} tickLine={false} axisLine={false} />
-              <YAxis tick={{ fill: '#6B8071', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
+              <XAxis dataKey="date" tick={{ fill: '#AAB6D0', fontSize: 12 }} tickLine={false} axisLine={false} tickMargin={10} minTickGap={20} />
+              <YAxis width={38} tick={{ fill: '#AAB6D0', fontSize: 12 }} tickLine={false} axisLine={false} tickMargin={8} allowDecimals={false} />
               <Tooltip content={<CustomTooltip />} />
-              <Area type="monotone" dataKey="successful" stroke="#10B981" fill="url(#successGrad)" strokeWidth={2} />
-              <Area type="monotone" dataKey="failed" stroke="#F87171" fill="url(#failGrad)" strokeWidth={2} />
+              <Area type="monotone" dataKey="successful" stroke="#A78BFA" fill="url(#successGrad)" strokeWidth={2.5} dot={{ r: 2.5, fill: '#A78BFA', strokeWidth: 0 }} activeDot={{ r: 5, strokeWidth: 2, stroke: '#0E1527' }} />
+              <Area type="monotone" dataKey="failed" stroke="#FB7185" fill="url(#failGrad)" strokeWidth={2.5} dot={{ r: 2.5, fill: '#FB7185', strokeWidth: 0 }} activeDot={{ r: 5, strokeWidth: 2, stroke: '#0E1527' }} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       )}
-    </motion.div>
+    </motion.section>
   );
 }

@@ -17,6 +17,10 @@ import {
 } from 'lucide-react';
 import Button from '@/components/common/Button';
 import type { WorkflowExecution, NodeExecutionResult } from '@/types/execution';
+import {
+  getWorkflowNodeTypeDisplayLabel,
+  isSupportedWorkflowNodeType,
+} from '@/services/workflowNodeTypes.js';
 
 interface ExecutionResultsPanelProps {
   execution: WorkflowExecution;
@@ -63,15 +67,6 @@ const statusConfig = {
   },
 };
 
-const nodeTypeLabels: Record<string, string> = {
-  trigger: 'Trigger',
-  llm: 'AI / LLM Model',
-  retrieval: 'Knowledge Retrieval',
-  transformation: 'Data Transform',
-  action: 'External Action',
-  condition: 'Condition Router',
-};
-
 function JsonViewer({ title, data }: { title: string; data: unknown }) {
   const [copied, setCopied] = useState(false);
   const jsonString = JSON.stringify(data, null, 2);
@@ -104,9 +99,13 @@ function JsonViewer({ title, data }: { title: string; data: unknown }) {
 }
 
 function NodeResultCard({ node }: { node: NodeExecutionResult }) {
-  const [expanded, setExpanded] = useState(node.status === 'FAILED' || node.status === 'RUNNING');
+  const isSupportedNodeType = isSupportedWorkflowNodeType(node.nodeType);
+  const [expanded, setExpanded] = useState(
+    node.status === 'FAILED' || node.status === 'RUNNING' || !isSupportedNodeType,
+  );
   const cfg = statusConfig[node.status] || statusConfig.PENDING;
   const IconComp = cfg.icon;
+  const nodeTypeLabel = getWorkflowNodeTypeDisplayLabel(node.nodeType);
 
   return (
     <div className="rounded-2xl border border-border-default bg-bg-card transition-all overflow-hidden">
@@ -126,7 +125,7 @@ function NodeResultCard({ node }: { node: NodeExecutionResult }) {
                 {node.nodeId}
               </span>
               <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-bg-elevated text-brand-mint border border-border-default">
-                {nodeTypeLabels[node.nodeType] || node.nodeType}
+                {nodeTypeLabel}
               </span>
             </div>
             <p className="text-xs text-fm-text-muted flex items-center gap-2 mt-0.5">
@@ -155,6 +154,15 @@ function NodeResultCard({ node }: { node: NodeExecutionResult }) {
       {/* Expanded Node Details */}
       {expanded && (
         <div className="border-t border-border-default/60 bg-bg-secondary/40 p-4 space-y-3.5">
+          {!isSupportedNodeType && (
+            <div
+              role="alert"
+              className="rounded-xl border border-status-warning/30 bg-status-warning/10 p-3 text-xs text-status-warning"
+            >
+              Unsupported workflow node type: {node.nodeType || '(missing)'}.
+            </div>
+          )}
+
           {/* Error Banner if node failed */}
           {node.error && (
             <div className="rounded-xl border border-status-error/30 bg-status-error/10 p-3 text-xs text-status-error flex items-start gap-2.5">

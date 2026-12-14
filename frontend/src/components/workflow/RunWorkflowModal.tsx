@@ -1,10 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { X, Play, AlertCircle, Code, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Button from '@/components/common/Button';
 import type { Workflow } from '@/types';
 import type { RunWorkflowPayload, WorkflowExecution } from '@/types/execution';
 import { executeWorkflow, getExecutionErrorMessage } from '@/services/executionService';
+import { getExecutionFailureMessage } from '@/services/workflowExecutionOutcome.js';
+import {
+  addDocumentFilesToWorkflowInput,
+  getDocumentParserInputMappings,
+} from '@/services/workflowDocumentInput.js';
 
 interface RunWorkflowModalProps {
   workflow: Workflow;
@@ -13,53 +18,32 @@ interface RunWorkflowModalProps {
   onExecutionCompleted?: (execution: WorkflowExecution) => void;
 }
 
-const defaultPayloads: Record<string, object> = {
-  manual: {
-    event: 'manual_trigger',
-    userContext: {
-      environment: 'production',
-      priority: 'high',
-    },
-    parameters: {
-      batchSize: 50,
-      autoRetry: true,
-      notificationChannel: '#alerts-prod',
-    },
-  },
-  webhook: {
-    event: 'order_completed',
-    payload: {
-      orderId: 'ord_987214',
-      customer: 'acme_corp',
-      amountUsd: 1420.50,
-    },
-  },
-  schedule: {
-    cron: '0 0 * * *',
-    scheduledRunTime: new Date().toISOString(),
-  },
-};
-
 export default function RunWorkflowModal({
   workflow,
   onClose,
   onRun,
   onExecutionCompleted,
 }: RunWorkflowModalProps) {
-  const [triggerType, setTriggerType] = useState<string>(workflow.triggerType || 'manual');
-  const [jsonText, setJsonText] = useState<string>(() => {
-    const template = defaultPayloads[triggerType] || defaultPayloads.manual;
-    return JSON.stringify(template, null, 2);
-  });
+  const triggerType = 'manual';
+  const [jsonText, setJsonText] = useState('{}');
   const [jsonError, setJsonError] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  function handleTriggerChange(type: string) {
-    setTriggerType(type);
-    const template = defaultPayloads[type] || defaultPayloads.manual;
-    setJsonText(JSON.stringify(template, null, 2));
-    setJsonError('');
-  }
+  const [documentFiles, setDocumentFiles] = useState<Record<string, File>>({});
+  const { parserMappings, parserMappingError } = useMemo(() => {
+    try {
+      return {
+        parserMappings: getDocumentParserInputMappings(workflow.workflowDefinition),
+        parserMappingError: '',
+      };
+    } catch (error) {
+      return {
+        parserMappings: [],
+        parserMappingError: error instanceof Error
+          ? error.message
+          : 'Could not read document parser input mappings.',
+      };
+    }
+  }, [workflow.workflowDefinition]);
 
   function handleFormatJson() {
     try {
@@ -74,25 +58,51 @@ export default function RunWorkflowModal({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setJsonError('');
-    let parsedInput: Record<string, unknown> = {};
+    let parsedInput: Record<string, unknown>;
     try {
-      parsedInput = JSON.parse(jsonText);
+      const inputValue: unknown = JSON.parse(jsonText);
+      if (inputValue === null || typeof inputValue !== 'object' || Array.isArray(inputValue)) {
+        setJsonError('Input payload must be a JSON object.');
+        return;
+      }
+      parsedInput = inputValue as Record<string, unknown>;
     } catch {
       setJsonError('Invalid JSON input. Please provide a valid JSON object.');
+      return;
+    }
+    const missingFile = parserMappings.find((mapping) => !documentFiles[mapping.nodeId]);
+    if (missingFile) {
+      setJsonError(`Select a PDF or TXT file for document parser "${missingFile.nodeId}".`);
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const execution = await executeWorkflow(workflow.id, parsedInput, triggerType);
-      toast.success(`Workflow "${workflow.name}" completed successfully.`);
-      if (onExecutionCompleted) {
-        onExecutionCompleted(execution);
+      const executionInput = await addDocumentFilesToWorkflowInput(
+        parsedInput,
+        parserMappings,
+        documentFiles,
+      );
+
+      const execution = await executeWorkflow(workflow.id, executionInput, triggerType);
+      const failureMessage = getExecutionFailureMessage(
+        execution.status,
+        execution.error,
+        workflow.name,
+      );
+      onExecutionCompleted?.(execution);
+      if (failureMessage) {
+        setJsonError(failureMessage);
+        toast.error(failureMessage);
+        if (onExecutionCompleted) onClose();
+        return;
       }
+
+      toast.success(`Workflow "${workflow.name}" completed successfully.`);
       if (onRun) {
         onRun({
           triggerType,
-          input: parsedInput,
+          input: executionInput,
         });
       }
       onClose();
@@ -148,25 +158,13 @@ export default function RunWorkflowModal({
             <label className="block text-xs font-semibold uppercase tracking-wider text-fm-text-muted mb-2">
               Trigger Source
             </label>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { id: 'manual', label: 'Manual' },
-                { id: 'webhook', label: 'Webhook' },
-                { id: 'schedule', label: 'Schedule' },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleTriggerChange(item.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-medium border transition-all text-center cursor-pointer ${
-                    triggerType === item.id
-                      ? 'bg-brand-emerald/15 border-brand-emerald text-brand-mint shadow-sm'
-                      : 'bg-bg-input border-border-default text-fm-text-secondary hover:border-border-hover'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+            <div className="grid grid-cols-1 gap-2">
+              <div
+                aria-current="true"
+                className="px-3 py-2 rounded-xl text-xs font-medium border text-center bg-brand-emerald/15 border-brand-emerald text-brand-mint"
+              >
+                Manual
+              </div>
             </div>
           </div>
 
@@ -199,13 +197,62 @@ export default function RunWorkflowModal({
               placeholder="{}"
             />
 
-            {jsonError && (
-              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-status-error">
-                <AlertCircle size={14} className="shrink-0" />
-                {jsonError}
-              </p>
-            )}
           </div>
+
+          {parserMappingError && (
+            <p role="alert" className="flex items-center gap-1.5 text-xs text-status-error">
+              <AlertCircle size={14} className="shrink-0" />
+              Document input configuration error: {parserMappingError}
+            </p>
+          )}
+
+          {parserMappings.length > 0 && (
+            <section className="space-y-3 rounded-xl border border-border-default bg-bg-elevated/30 p-3.5">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-fm-text-primary">
+                  Document inputs
+                </h3>
+                <p className="mt-1 text-xs text-fm-text-muted">
+                  Selected file names and Base64 contents are added to the workflow input using each parser node&apos;s configured mappings.
+                </p>
+              </div>
+              {parserMappings.map((mapping) => (
+                <div key={mapping.nodeId}>
+                  <label
+                    htmlFor={`document-${mapping.nodeId}`}
+                    className="mb-1.5 block text-xs font-medium text-fm-text-secondary"
+                  >
+                    {mapping.nodeId} (PDF or TXT)
+                  </label>
+                  <input
+                    id={`document-${mapping.nodeId}`}
+                    type="file"
+                    accept=".pdf,.txt,application/pdf,text/plain"
+                    aria-required="true"
+                    disabled={isSubmitting}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      setDocumentFiles((current) => {
+                        const next = { ...current };
+                        if (file) next[mapping.nodeId] = file;
+                        else delete next[mapping.nodeId];
+                        return next;
+                      });
+                      setJsonError('');
+                    }}
+                    className="block w-full text-xs text-fm-text-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-brand-emerald/15 file:px-3 file:py-2 file:text-xs file:font-medium file:text-brand-mint hover:file:bg-brand-emerald/25"
+                  />
+                </div>
+              ))}
+            </section>
+          )}
+
+          {jsonError && (
+            <p role="alert" className="flex items-center gap-1.5 text-xs text-status-error">
+              <AlertCircle size={14} className="shrink-0" />
+              {jsonError}
+            </p>
+          )}
 
           <div className="rounded-xl border border-border-default/60 bg-bg-elevated/40 p-3 flex items-start gap-2.5 text-xs text-fm-text-muted">
             <Sparkles size={15} className="mt-0.5 shrink-0 text-brand-emerald" />

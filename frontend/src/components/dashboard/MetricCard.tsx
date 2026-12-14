@@ -17,7 +17,7 @@ export default function MetricCard({ label, value, icon: Icon, accentColor, glow
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.1 + index * 0.08 }}
-      className="relative group rounded-2xl bg-bg-card border border-border-default p-5 overflow-hidden transition-all duration-300 hover:border-border-hover"
+      className="fm-dash-panel fm-dash-metric-card relative group rounded-2xl bg-bg-card border border-border-default p-5 overflow-hidden transition-all duration-300 hover:border-border-hover"
     >
       {/* Ambient glow */}
       <div

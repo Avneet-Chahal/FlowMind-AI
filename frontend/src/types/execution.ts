@@ -1,9 +1,17 @@
 export type ExecutionStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
 
+export type SupportedWorkflowNodeType =
+  | 'trigger'
+  | 'condition'
+  | 'action'
+  | 'ai_agent'
+  | 'document_parser'
+  | 'end';
+
 export interface NodeExecutionResult {
   id: string;
   nodeId: string;
-  nodeType: 'trigger' | 'llm' | 'retrieval' | 'transformation' | 'action' | 'condition';
+  nodeType: SupportedWorkflowNodeType | (string & {});
   sequence: number;
   status: ExecutionStatus;
   startedAt: string;
@@ -24,7 +32,7 @@ export interface WorkflowExecution {
   finishedAt: string | null;
   durationMs?: number;
   input: Record<string, unknown>;
-  output: Record<string, unknown> | null;
+  output: unknown;
   error?: string | null;
   nodeResults: NodeExecutionResult[];
 }

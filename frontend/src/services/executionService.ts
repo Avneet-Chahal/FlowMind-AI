@@ -8,6 +8,8 @@ import type {
   RawExecutionDto,
   ExecutionPageResponse,
 } from '@/types/execution';
+import { normalizeWorkflowNodeType } from './workflowNodeTypes.js';
+import { preserveExecutionOutput } from './executionOutput.js';
 
 interface SpringPage<T> {
   content: T[];
@@ -24,6 +26,8 @@ interface ApiErrorBody {
   message?: unknown;
   detail?: unknown;
 }
+
+export const WORKFLOW_EXECUTION_EVENT = 'flowmind:workflow-execution';
 
 function parseDuration(startStr?: string | null, finishStr?: string | null): number | undefined {
   if (!startStr || !finishStr) return undefined;
@@ -55,10 +59,7 @@ export function mapExecutionDto(raw: RawExecutionDto): WorkflowExecution {
       raw.input && typeof raw.input === 'object'
         ? (raw.input as Record<string, unknown>)
         : {},
-    output:
-      raw.output && typeof raw.output === 'object'
-        ? (raw.output as Record<string, unknown>)
-        : null,
+    output: preserveExecutionOutput(raw.output),
     error: raw.error,
     nodeResults: (raw.nodeResults || []).map((node): NodeExecutionResult => {
       const nodeStatusUpper = (node.status || 'PENDING').toUpperCase() as ExecutionStatus;
@@ -67,17 +68,7 @@ export function mapExecutionDto(raw: RawExecutionDto): WorkflowExecution {
           ? nodeStatusUpper
           : 'PENDING';
 
-      const rawType = (node.nodeType || 'action').toLowerCase();
-      const nodeType = ([
-        'trigger',
-        'llm',
-        'retrieval',
-        'transformation',
-        'action',
-        'condition',
-      ].includes(rawType)
-        ? rawType
-        : 'action') as NodeExecutionResult['nodeType'];
+      const nodeType = normalizeWorkflowNodeType(node.nodeType);
 
       return {
         id: node.id,
@@ -108,7 +99,11 @@ export async function executeWorkflow(
       triggerType: triggerType || 'manual',
     },
   );
-  return mapExecutionDto(response.data.data);
+  const execution = mapExecutionDto(response.data.data);
+  window.dispatchEvent(new CustomEvent<WorkflowExecution>(WORKFLOW_EXECUTION_EVENT, {
+    detail: execution,
+  }));
+  return execution;
 }
 
 export async function fetchExecutions(params?: {

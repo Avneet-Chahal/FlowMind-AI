@@ -1,0 +1,336 @@
+.fm-playground-page {
+  --color-bg-primary: #080c18;
+  --color-bg-secondary: #0b1224;
+  --color-bg-card: #0e1527;
+  --color-bg-elevated: #141d33;
+  --color-bg-hover: #1a2540;
+  --color-bg-input: #10182b;
+  --color-fm-text-primary: #f3f5ff;
+  --color-fm-text-secondary: #aab6d0;
+  --color-fm-text-muted: #8290ad;
+  --color-brand-orange: #a78bfa;
+  --color-brand-orange-hover: #c4b5fd;
+  --color-brand-orange-light: rgba(167, 139, 250, 0.12);
+  --color-brand-emerald: #8b5cf6;
+  --color-brand-emerald-hover: #a78bfa;
+  --color-brand-forest: #2563eb;
+  --color-brand-forest-hover: #3b82f6;
+  --color-brand-mint: #22d3ee;
+  --color-brand-mint-hover: #67e8f9;
+  --color-brand-cobalt: #3b82f6;
+  --color-brand-cobalt-hover: #60a5fa;
+  --color-border-default: rgba(148, 163, 184, 0.16);
+  --color-border-hover: rgba(167, 139, 250, 0.42);
+  --color-border-active: #8b5cf6;
+  --color-status-success: #34d399;
+  --color-status-warning: #fbbf24;
+  --color-status-error: #fb7185;
+  --color-status-info: #60a5fa;
+  position: relative;
+  color: var(--color-fm-text-primary);
+}
+
+.fm-app-shell:has(.fm-playground-page) {
+  background: #080c18;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-main {
+  background:
+    radial-gradient(ellipse at 87% 0%, rgba(37, 99, 235, 0.1), transparent 34rem),
+    radial-gradient(ellipse at 17% 0%, rgba(124, 58, 237, 0.08), transparent 32rem),
+    #080c18;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar {
+  color: #aab6d0;
+  background: rgba(11, 16, 32, 0.96) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-brand,
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-bottom {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-brand > div:first-child {
+  background: linear-gradient(135deg, #7c3aed, #2563eb) !important;
+  box-shadow: 0 5px 20px rgba(109, 40, 217, 0.34) !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-brand-text span {
+  color: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-nav-row,
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-bottom-row {
+  color: #aab6d0 !important;
+  border-radius: 11px !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-nav-row:hover,
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-bottom-row:hover {
+  color: #fff !important;
+  background: rgba(148, 163, 184, 0.09) !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-nav-row.fm-active,
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-bottom-row.fm-active {
+  color: #fff !important;
+  background: linear-gradient(110deg, rgba(124, 58, 237, 0.28), rgba(37, 99, 235, 0.16)) !important;
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.2);
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-nav-row.fm-active svg,
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-bottom-row.fm-active svg {
+  color: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-nav-row.fm-active > span:first-child {
+  background: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-collapse {
+  color: #aab6d0 !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-sidebar .sidebar-collapse:hover {
+  color: #fff !important;
+  background: rgba(148, 163, 184, 0.09) !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-topbar {
+  --color-bg-card: #0e1527;
+  --color-bg-elevated: #141d33;
+  --color-bg-hover: #1a2540;
+  --color-bg-input: #10182b;
+  --color-fm-text-primary: #f3f5ff;
+  --color-fm-text-secondary: #aab6d0;
+  --color-fm-text-muted: #8290ad;
+  --color-brand-orange: #a78bfa;
+  --color-brand-orange-light: rgba(167, 139, 250, 0.12);
+  --color-border-default: rgba(148, 163, 184, 0.16);
+  color: #aab6d0;
+  background: rgba(8, 12, 24, 0.82) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+  backdrop-filter: blur(18px);
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-topbar button:hover {
+  background: rgba(148, 163, 184, 0.1) !important;
+}
+
+.fm-app-shell:has(.fm-playground-page) .fm-topbar .bg-border-default {
+  background: rgba(148, 163, 184, 0.2) !important;
+}
+
+.fm-playground-page .fm-playground-header {
+  flex: 0 0 auto;
+  padding: clamp(0.9rem, 2vw, 1.25rem);
+  border: 1px solid rgba(167, 139, 250, 0.19);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 89% 0%, rgba(34, 211, 238, 0.1), transparent 22rem),
+    radial-gradient(ellipse at 98% 90%, rgba(37, 99, 235, 0.16), transparent 26rem),
+    linear-gradient(115deg, rgba(76, 29, 149, 0.2), rgba(15, 23, 42, 0.9) 54%, rgba(17, 24, 48, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 14px 36px rgba(1, 5, 18, 0.16);
+}
+
+.fm-playground-page .fm-playground-mark {
+  border-color: rgba(167, 139, 250, 0.28);
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.28), rgba(37, 99, 235, 0.2));
+  color: #c4b5fd;
+  box-shadow: 0 0 24px rgba(124, 58, 237, 0.18);
+}
+
+.fm-playground-page .fm-playground-controls {
+  justify-content: flex-end;
+}
+
+.fm-playground-page .fm-playground-controls > div > button,
+.fm-playground-page .fm-playground-controls > button:last-child {
+  min-height: 38px;
+  border-color: rgba(148, 163, 184, 0.2);
+  background: rgba(10, 16, 31, 0.58);
+  backdrop-filter: blur(12px);
+}
+
+.fm-playground-page .fm-playground-controls > div > button:hover,
+.fm-playground-page .fm-playground-controls > button:last-child:hover {
+  border-color: rgba(167, 139, 250, 0.45);
+  background: rgba(30, 41, 66, 0.72);
+}
+
+.fm-playground-page .fm-playground-controls [class*="bg-bg-elevated"] {
+  border-color: rgba(148, 163, 184, 0.17);
+  background: rgba(14, 21, 39, 0.98);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.38);
+}
+
+.fm-playground-page .fm-playground-layout {
+  gap: 1rem;
+}
+
+.fm-playground-page .fm-playground-history,
+.fm-playground-page .fm-playground-chat {
+  min-height: 0;
+  border-color: rgba(148, 163, 184, 0.16);
+  border-radius: 18px;
+  background:
+    linear-gradient(145deg, rgba(17, 25, 45, 0.96), rgba(10, 16, 31, 0.98));
+  box-shadow: 0 12px 34px rgba(1, 5, 18, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.fm-playground-page .fm-playground-history > div:first-child,
+.fm-playground-page .fm-playground-chat-header,
+.fm-playground-page .fm-playground-composer {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.fm-playground-page .fm-playground-history > div:first-child,
+.fm-playground-page .fm-playground-chat-header {
+  background: rgba(20, 29, 51, 0.34);
+}
+
+.fm-playground-page .fm-playground-history button[class*="border-brand-emerald/30"] {
+  border-color: rgba(167, 139, 250, 0.34);
+  background: linear-gradient(110deg, rgba(124, 58, 237, 0.2), rgba(37, 99, 235, 0.1));
+  color: #ddd6fe;
+}
+
+.fm-playground-page .fm-playground-history button[class*="border-transparent"]:hover {
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.fm-playground-page .fm-playground-chat-header {
+  min-height: 58px;
+}
+
+.fm-playground-page .fm-playground-conversation {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(37, 99, 235, 0.045), transparent 28rem),
+    rgba(8, 12, 24, 0.28);
+  scrollbar-color: rgba(129, 140, 168, 0.42) transparent;
+  scrollbar-width: thin;
+}
+
+.fm-playground-page .fm-playground-conversation::-webkit-scrollbar,
+.fm-playground-page .fm-playground-history > div:last-child::-webkit-scrollbar {
+  width: 6px;
+}
+
+.fm-playground-page .fm-playground-conversation::-webkit-scrollbar-thumb,
+.fm-playground-page .fm-playground-history > div:last-child::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: rgba(129, 140, 168, 0.4);
+}
+
+.fm-playground-page .fm-playground-conversation article > div[class*="bg-brand-emerald/20"] {
+  border-color: rgba(167, 139, 250, 0.31);
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.2), rgba(37, 99, 235, 0.13));
+}
+
+.fm-playground-page .fm-playground-conversation article > div[class*="bg-bg-secondary/70"] {
+  border-color: rgba(148, 163, 184, 0.15);
+  background: rgba(20, 29, 51, 0.68);
+}
+
+.fm-playground-page .fm-playground-composer {
+  background: rgba(11, 18, 36, 0.86);
+}
+
+.fm-playground-page .fm-playground-composer > div {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: rgba(8, 12, 24, 0.72);
+}
+
+.fm-playground-page .fm-playground-composer > div:focus-within {
+  border-color: rgba(167, 139, 250, 0.64);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+}
+
+.fm-playground-page .fm-playground-composer textarea {
+  color: #f3f5ff;
+}
+
+.fm-playground-page [role="alert"] {
+  border-color: rgba(251, 113, 133, 0.32);
+  background: rgba(159, 18, 57, 0.12);
+}
+
+.fm-playground-page :is(button, textarea):focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.7);
+  outline-offset: 2px;
+}
+
+.fm-playground-page pre {
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(8, 12, 24, 0.8);
+}
+
+.fm-playground-page blockquote {
+  border-color: #8b5cf6;
+  background: rgba(8, 12, 24, 0.62);
+}
+
+@media (max-width: 1023px) {
+  .fm-playground-page {
+    height: auto;
+    min-height: calc(100vh - 4rem);
+  }
+
+  .fm-playground-page .fm-playground-layout {
+    flex: none;
+  }
+
+  .fm-playground-page .fm-playground-history {
+    height: 218px;
+  }
+
+  .fm-playground-page .fm-playground-chat {
+    min-height: min(620px, calc(100vh - 4rem));
+  }
+}
+
+@media (max-width: 639px) {
+  .fm-playground-page .fm-playground-header {
+    align-items: flex-start;
+    border-radius: 16px;
+  }
+
+  .fm-playground-page .fm-playground-controls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .fm-playground-page .fm-playground-controls > div:first-child {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .fm-playground-page .fm-playground-controls > div:first-child > button {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .fm-playground-page .fm-playground-controls > div:first-child > div:last-child {
+    width: min(20rem, calc(100vw - 2rem));
+  }
+
+  .fm-playground-page .fm-playground-chat-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .fm-playground-page .fm-playground-conversation {
+    padding: 1rem;
+  }
+
+  .fm-playground-page .fm-playground-conversation article > div {
+    max-width: 92%;
+    padding: 0.85rem;
+  }
+
+  .fm-playground-page .fm-playground-composer {
+    padding: 0.75rem;
+  }
+}

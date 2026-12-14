@@ -1,0 +1,316 @@
+.fm-settings-page {
+  --color-bg-primary: #080c18;
+  --color-bg-secondary: #0b1224;
+  --color-bg-card: #0e1527;
+  --color-bg-elevated: #141d33;
+  --color-bg-hover: #1a2540;
+  --color-bg-input: #10182b;
+  --color-fm-text-primary: #f3f5ff;
+  --color-fm-text-secondary: #aab6d0;
+  --color-fm-text-muted: #8290ad;
+  --color-brand-orange: #a78bfa;
+  --color-brand-orange-hover: #c4b5fd;
+  --color-brand-orange-light: rgba(167, 139, 250, 0.12);
+  --color-brand-emerald: #8b5cf6;
+  --color-brand-emerald-hover: #a78bfa;
+  --color-brand-forest: #2563eb;
+  --color-brand-forest-hover: #3b82f6;
+  --color-brand-mint: #22d3ee;
+  --color-brand-mint-hover: #67e8f9;
+  --color-brand-cobalt: #3b82f6;
+  --color-brand-cobalt-hover: #60a5fa;
+  --color-border-default: rgba(148, 163, 184, 0.16);
+  --color-border-hover: rgba(167, 139, 250, 0.42);
+  --color-border-active: #8b5cf6;
+  --color-status-success: #34d399;
+  --color-status-warning: #fbbf24;
+  --color-status-error: #fb7185;
+  --color-status-info: #60a5fa;
+  position: relative;
+  color: var(--color-fm-text-primary);
+}
+
+.fm-app-shell:has(.fm-settings-page) {
+  background: #080c18;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-main {
+  background:
+    radial-gradient(ellipse at 86% 0%, rgba(37, 99, 235, 0.1), transparent 34rem),
+    radial-gradient(ellipse at 18% 0%, rgba(124, 58, 237, 0.08), transparent 32rem),
+    #080c18;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar {
+  color: #aab6d0;
+  background: rgba(11, 16, 32, 0.96) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-brand,
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-bottom {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-brand > div:first-child {
+  background: linear-gradient(135deg, #7c3aed, #2563eb) !important;
+  box-shadow: 0 5px 20px rgba(109, 40, 217, 0.34) !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-brand-text span {
+  color: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-nav-row,
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-bottom-row {
+  color: #aab6d0 !important;
+  border-radius: 11px !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-nav-row:hover,
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-bottom-row:hover {
+  color: #fff !important;
+  background: rgba(148, 163, 184, 0.09) !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-nav-row.fm-active,
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-bottom-row.fm-active {
+  color: #fff !important;
+  background: linear-gradient(110deg, rgba(124, 58, 237, 0.28), rgba(37, 99, 235, 0.16)) !important;
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.2);
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-nav-row.fm-active svg,
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-bottom-row.fm-active svg {
+  color: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-nav-row.fm-active > span:first-child {
+  background: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-collapse {
+  color: #aab6d0 !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-sidebar .sidebar-collapse:hover {
+  color: #fff !important;
+  background: rgba(148, 163, 184, 0.09) !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-topbar {
+  --color-bg-card: #0e1527;
+  --color-bg-elevated: #141d33;
+  --color-bg-hover: #1a2540;
+  --color-bg-input: #10182b;
+  --color-fm-text-primary: #f3f5ff;
+  --color-fm-text-secondary: #aab6d0;
+  --color-fm-text-muted: #8290ad;
+  --color-brand-orange: #a78bfa;
+  --color-brand-orange-light: rgba(167, 139, 250, 0.12);
+  --color-border-default: rgba(148, 163, 184, 0.16);
+  color: #aab6d0;
+  background: rgba(8, 12, 24, 0.82) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+  backdrop-filter: blur(18px);
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-topbar button:hover {
+  background: rgba(148, 163, 184, 0.1) !important;
+}
+
+.fm-app-shell:has(.fm-settings-page) .fm-topbar .bg-border-default {
+  background: rgba(148, 163, 184, 0.2) !important;
+}
+
+.fm-settings-page .fm-settings-header {
+  min-height: 168px;
+  align-items: center;
+  padding: clamp(1.35rem, 3vw, 2rem);
+  border: 1px solid rgba(167, 139, 250, 0.2);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 88% 0%, rgba(34, 211, 238, 0.1), transparent 24rem),
+    radial-gradient(ellipse at 96% 90%, rgba(37, 99, 235, 0.17), transparent 28rem),
+    linear-gradient(115deg, rgba(76, 29, 149, 0.24), rgba(15, 23, 42, 0.9) 60%, rgba(17, 24, 48, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 16px 42px rgba(1, 5, 18, 0.18);
+}
+
+.fm-settings-page .fm-settings-header h1 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.04em;
+}
+
+.fm-settings-page .fm-settings-header-icon {
+  box-shadow: 0 0 22px rgba(139, 92, 246, 0.2);
+}
+
+.fm-settings-page .fm-settings-tabs {
+  border-color: rgba(148, 163, 184, 0.15);
+}
+
+.fm-settings-page .fm-settings-tabs button[aria-current="page"],
+.fm-settings-page .fm-settings-tabs button.border-brand-emerald {
+  color: #c4b5fd;
+}
+
+.fm-settings-page .fm-settings-tabs button:hover {
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.fm-settings-page .fm-settings-profile-summary,
+.fm-settings-page .fm-settings-card,
+.fm-settings-page .fm-settings-admin-filters,
+.fm-settings-page .fm-settings-admin-table,
+.fm-settings-page .fm-settings-modal {
+  border-color: rgba(148, 163, 184, 0.15);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(17, 25, 45, 0.96), rgba(12, 18, 34, 0.98));
+  box-shadow: 0 10px 30px rgba(1, 5, 18, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.fm-settings-page .fm-settings-profile-summary {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(124, 58, 237, 0.15), transparent 16rem),
+    linear-gradient(145deg, rgba(17, 25, 45, 0.96), rgba(12, 18, 34, 0.98));
+}
+
+.fm-settings-page .fm-settings-profile-summary > .relative > div:first-child {
+  background: linear-gradient(135deg, #7c3aed, #2563eb) !important;
+}
+
+.fm-settings-page .fm-settings-profile-summary > div:last-child {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.fm-settings-page .fm-settings-profile-form {
+  min-height: 100%;
+}
+
+.fm-settings-page .fm-settings-unavailable-card {
+  border-color: rgba(148, 163, 184, 0.13);
+}
+
+.fm-settings-page .fm-settings-session-card {
+  border-color: rgba(52, 211, 153, 0.27);
+  background: linear-gradient(120deg, rgba(16, 185, 129, 0.07), rgba(17, 25, 45, 0.96) 45%);
+}
+
+.fm-settings-page .fm-settings-preference-list > div {
+  border-color: rgba(148, 163, 184, 0.13);
+}
+
+.fm-settings-page .fm-settings-admin-table {
+  overflow: hidden;
+}
+
+.fm-settings-page .fm-settings-admin-table table {
+  min-width: 660px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.fm-settings-page .fm-settings-admin-table thead {
+  background: rgba(20, 29, 51, 0.76);
+}
+
+.fm-settings-page .fm-settings-admin-table th {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  white-space: nowrap;
+}
+
+.fm-settings-page .fm-settings-admin-table td {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+}
+
+.fm-settings-page .fm-settings-admin-table tbody tr:hover {
+  background: rgba(30, 41, 66, 0.45);
+}
+
+.fm-settings-page .fm-settings-modal {
+  border-color: rgba(167, 139, 250, 0.24);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.48), 0 0 40px rgba(91, 33, 182, 0.12);
+}
+
+.fm-settings-page input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.fm-settings-page textarea,
+.fm-settings-page select {
+  border-color: rgba(148, 163, 184, 0.2);
+  background-color: #10182b;
+  color: #f3f5ff;
+}
+
+.fm-settings-page input::placeholder,
+.fm-settings-page textarea::placeholder {
+  color: #8290ad;
+}
+
+.fm-settings-page input:focus,
+.fm-settings-page textarea:focus,
+.fm-settings-page select:focus {
+  border-color: #8b5cf6 !important;
+  outline-color: rgba(139, 92, 246, 0.28);
+}
+
+.fm-settings-page input[type="checkbox"],
+.fm-settings-page input[type="range"] {
+  accent-color: #8b5cf6;
+}
+
+.fm-settings-page option {
+  color: #f3f5ff;
+  background: #10182b;
+}
+
+.fm-settings-page button.bg-white {
+  border-color: rgba(148, 163, 184, 0.2) !important;
+  background: #141d33 !important;
+  color: #e4e9f8 !important;
+}
+
+.fm-settings-page button.bg-white:hover {
+  border-color: rgba(167, 139, 250, 0.38) !important;
+  background: #1a2540 !important;
+}
+
+.fm-settings-page button.bg-transparent {
+  color: #aab6d0 !important;
+}
+
+.fm-settings-page button.bg-transparent:hover {
+  color: #f3f5ff !important;
+  background: rgba(148, 163, 184, 0.1) !important;
+}
+
+.fm-settings-page button:focus-visible,
+.fm-settings-page input:focus-visible,
+.fm-settings-page select:focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.72);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .fm-settings-page .fm-settings-header {
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .fm-settings-page .fm-settings-profile-grid {
+    gap: 1rem;
+  }
+
+  .fm-settings-page .fm-settings-card,
+  .fm-settings-page .fm-settings-profile-summary {
+    padding: 1.15rem;
+  }
+
+  .fm-settings-page .fm-settings-unavailable-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fm-settings-page .fm-settings-session-card > button {
+    align-self: stretch;
+    justify-content: center;
+  }
+}

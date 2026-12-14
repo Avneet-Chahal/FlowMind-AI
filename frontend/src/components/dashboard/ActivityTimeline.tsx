@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { Workflow, Bot, FileText, Zap, Clock, Inbox } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { ActivityEvent } from '@/types/dashboard';
 
 interface ActivityTimelineProps {
@@ -8,10 +9,10 @@ interface ActivityTimelineProps {
 }
 
 const typeConfig: Record<string, { icon: typeof Workflow; color: string }> = {
-  workflow_created: { icon: Workflow, color: '#10B981' },
-  agent_configured: { icon: Bot, color: '#34D399' },
-  document_uploaded: { icon: FileText, color: '#6EE7B7' },
-  workflow_executed: { icon: Zap, color: '#059669' },
+  workflow_created: { icon: Workflow, color: '#A78BFA' },
+  agent_configured: { icon: Bot, color: '#60A5FA' },
+  document_uploaded: { icon: FileText, color: '#22D3EE' },
+  workflow_executed: { icon: Zap, color: '#C4B5FD' },
 };
 
 function timeAgo(iso: string): string {
@@ -28,11 +29,16 @@ function timeAgo(iso: string): string {
 }
 
 export default function ActivityTimeline({ data, isLoading }: ActivityTimelineProps) {
+  const recentActivity = data
+    .slice()
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .slice(0, 5);
+
   if (isLoading) {
     return (
-      <div className="rounded-2xl bg-bg-card border border-border-default p-5">
+      <div className="fm-dash-panel flex h-full flex-col rounded-2xl bg-bg-card border border-border-default p-5">
         <div className="h-5 w-36 bg-bg-elevated rounded animate-pulse mb-5" />
-        <div className="space-y-4">
+        <div className="flex-1 space-y-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="flex gap-3">
               <div className="w-8 h-8 rounded-lg bg-bg-elevated animate-pulse flex-shrink-0" />
@@ -52,15 +58,23 @@ export default function ActivityTimeline({ data, isLoading }: ActivityTimelinePr
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.4 }}
-      className="rounded-2xl bg-bg-card border border-border-default p-5"
+      className="fm-dash-panel flex h-full flex-col rounded-2xl bg-bg-card border border-border-default p-5"
     >
-      <div className="flex items-center gap-2 mb-5">
-        <Clock size={18} className="text-brand-mint" />
-        <h2 className="text-base font-semibold text-fm-text-primary">Recent Activity</h2>
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-2">
+          <Clock size={18} className="text-brand-mint" />
+          <h2 className="text-base font-semibold text-fm-text-primary">Recent Activity</h2>
+        </div>
+        <Link
+          to="/executions"
+          className="text-xs font-medium text-fm-text-muted transition-colors hover:text-brand-orange"
+        >
+          View All
+        </Link>
       </div>
 
-      {data.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-10">
+      {recentActivity.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center py-10">
           <div className="w-12 h-12 rounded-2xl bg-bg-elevated flex items-center justify-center mb-3">
             <Inbox size={20} className="text-fm-text-muted" />
           </div>
@@ -68,8 +82,8 @@ export default function ActivityTimeline({ data, isLoading }: ActivityTimelinePr
           <p className="text-xs text-fm-text-muted mt-1">Activity will appear here as you use FlowMind AI.</p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {data.map((event, i) => {
+        <div className="min-h-0 max-h-[380px] flex-1 space-y-4 overflow-y-auto pr-1">
+          {recentActivity.map((event, i) => {
             const cfg = typeConfig[event.type] ?? typeConfig.workflow_created;
             const IconComp = cfg.icon;
             return (
@@ -81,7 +95,7 @@ export default function ActivityTimeline({ data, isLoading }: ActivityTimelinePr
                   >
                     <IconComp size={16} style={{ color: cfg.color }} />
                   </div>
-                  {i < data.length - 1 && (
+                  {i < recentActivity.length - 1 && (
                     <div className="absolute top-9 left-1/2 -translate-x-1/2 w-px h-5 bg-border-default" />
                   )}
                 </div>

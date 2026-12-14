@@ -33,12 +33,12 @@ export default function WorkflowActivity({ data, isLoading }: WorkflowActivityPr
     return (
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        className="rounded-2xl bg-bg-card border border-border-default overflow-hidden"
+        className="fm-dash-panel flex h-full flex-col rounded-2xl bg-bg-card border border-border-default overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-border-default">
           <div className="h-5 w-40 bg-bg-elevated rounded animate-pulse" />
         </div>
-        <div className="p-5 space-y-3">
+        <div className="flex-1 p-5 space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-12 bg-bg-elevated rounded-xl animate-pulse" />
           ))}
@@ -52,14 +52,14 @@ export default function WorkflowActivity({ data, isLoading }: WorkflowActivityPr
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.3 }}
-      className="rounded-2xl bg-bg-card border border-border-default overflow-hidden"
+      className="fm-dash-panel flex h-full flex-col rounded-2xl bg-bg-card border border-border-default overflow-hidden"
     >
       <div className="px-5 py-4 border-b border-border-default flex items-center justify-between">
         <h2 className="text-base font-semibold text-fm-text-primary">Recent Workflow Activity</h2>
       </div>
 
       {data.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 px-6">
+        <div className="flex flex-1 flex-col items-center justify-center py-16 px-6">
           <div className="w-14 h-14 rounded-2xl bg-bg-elevated flex items-center justify-center mb-4">
             <Inbox size={24} className="text-fm-text-muted" />
           </div>
@@ -69,8 +69,8 @@ export default function WorkflowActivity({ data, isLoading }: WorkflowActivityPr
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="min-h-0 flex-1 overflow-x-auto">
+          <table className="h-full w-full text-sm">
             <thead>
               <tr className="border-b border-border-default">
                 <th className="text-left px-5 py-3 text-xs font-medium text-fm-text-muted uppercase tracking-wider">Workflow</th>

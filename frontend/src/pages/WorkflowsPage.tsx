@@ -42,6 +42,7 @@ import type { Workflow } from '@/types';
 import type {
   WorkflowExecution,
 } from '@/types/execution';
+import '@/styles/workflows.css';
 
 type DialogMode = 'create' | 'edit' | 'view';
 type StatusFilter = 'all' | WorkflowStatus;
@@ -58,7 +59,7 @@ const statusStyles: Record<WorkflowStatus, string> = {
 const emptyForm: WorkflowPayload = {
   name: '',
   description: '',
-  triggerType: '',
+  triggerType: 'manual',
   workflowDefinition: '',
 };
 
@@ -179,14 +180,20 @@ function WorkflowDialog({
             />
           </div>
 
-          <Input
-            label="Trigger type"
-            placeholder="e.g. manual, schedule, webhook"
-            value={form.triggerType}
-            onChange={(event) => onChange('triggerType', event.target.value)}
-            maxLength={80}
-            readOnly={isReadOnly}
-          />
+          <div>
+            <label htmlFor="workflow-trigger-type" className="mb-1.5 block text-sm font-medium text-fm-text-secondary">
+              Trigger type
+            </label>
+            <select
+              id="workflow-trigger-type"
+              value={form.triggerType || 'manual'}
+              onChange={(event) => onChange('triggerType', event.target.value)}
+              disabled={isReadOnly}
+              className="w-full rounded-xl border border-border-default bg-bg-input px-4 py-3 text-sm text-fm-text-primary outline-none focus:border-brand-emerald focus:ring-1 focus:ring-brand-emerald/30 disabled:cursor-default disabled:opacity-80"
+            >
+              <option value="manual">Manual</option>
+            </select>
+          </div>
 
           <div>
             <label htmlFor="workflow-definition" className="mb-1.5 block text-sm font-medium text-fm-text-secondary">
@@ -327,6 +334,10 @@ export default function WorkflowsPage() {
       setFormError('Enter a workflow name.');
       return;
     }
+    if (!payload.workflowDefinition) {
+      setFormError('Enter a workflow definition.');
+      return;
+    }
 
     setIsSaving(true);
     setFormError('');
@@ -437,8 +448,8 @@ export default function WorkflowsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-5 sm:p-6 lg:p-8">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="fm-workflows-page mx-auto w-full max-w-[1500px] space-y-6 p-4 sm:p-6 xl:p-8">
+      <header className="fm-workflows-heading flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-brand-emerald">Workflow Studio</p>
           <h1 className="mt-1 text-2xl font-bold text-fm-text-primary sm:text-3xl tracking-tight">
@@ -448,7 +459,7 @@ export default function WorkflowsPage() {
             Create, trigger, monitor, and inspect node-by-node execution pipelines in real time.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="fm-workflows-heading-actions flex items-center gap-2.5">
           {Object.keys(recentExecutions).length > 0 && (
             <Button
               type="button"
@@ -471,7 +482,7 @@ export default function WorkflowsPage() {
       </header>
 
       {/* Filter / Search Bar */}
-      <section className="rounded-2xl border border-border-default bg-bg-card p-4 sm:p-5">
+      <section className="fm-workflows-filters rounded-2xl border border-border-default bg-bg-card p-4 sm:p-5">
         <div className="flex flex-col gap-3 md:flex-row">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search workflows</span>
@@ -521,7 +532,7 @@ export default function WorkflowsPage() {
       {loadError && (
         <section
           role="alert"
-          className="flex flex-col gap-3 rounded-xl border border-status-error/20 bg-status-error/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+          className="fm-workflows-error flex flex-col gap-3 rounded-xl border border-status-error/20 bg-status-error/10 p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="text-sm text-status-error">{loadError}</p>
           <Button type="button" variant="secondary" size="sm" onClick={() => void loadWorkflows()}>
@@ -533,17 +544,17 @@ export default function WorkflowsPage() {
       {isLoading && workflows.length === 0 ? (
         <section
           aria-label="Loading workflows"
-          className="grid grid-cols-1 gap-4 xl:grid-cols-2"
+          className="fm-workflows-grid grid grid-cols-1 gap-4 xl:grid-cols-2"
         >
           {[0, 1, 2, 3].map((item) => (
             <div
               key={item}
-              className="h-52 animate-pulse rounded-2xl border border-border-default bg-bg-card"
+              className="fm-workflow-skeleton h-52 animate-pulse rounded-2xl border border-border-default bg-bg-card"
             />
           ))}
         </section>
       ) : loadError && workflows.length === 0 ? null : filteredWorkflows.length === 0 ? (
-        <section className="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-border-default bg-bg-card px-6 py-10 text-center">
+        <section className="fm-workflows-empty flex min-h-72 flex-col items-center justify-center rounded-2xl border border-border-default bg-bg-card px-6 py-10 text-center">
           <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-brand-emerald/25 bg-brand-emerald/10 text-brand-emerald">
             {search || statusFilter !== 'all' ? <Search size={24} /> : <WorkflowIcon size={25} />}
           </span>
@@ -575,8 +586,8 @@ export default function WorkflowsPage() {
           )}
         </section>
       ) : (
-        <section aria-label="Workflow list">
-          <div className="mb-3 flex items-center justify-between text-xs text-fm-text-muted">
+        <section className="fm-workflow-list" aria-label="Workflow list">
+          <div className="fm-workflow-count mb-3 flex items-center justify-between text-xs text-fm-text-muted">
             <span>
               {filteredWorkflows.length} {filteredWorkflows.length === 1 ? 'workflow' : 'workflows'}
               {search || statusFilter !== 'all' ? ' found' : ''}
@@ -584,7 +595,7 @@ export default function WorkflowsPage() {
             {isLoading && <span>Refreshing…</span>}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="fm-workflows-grid grid grid-cols-1 gap-4 xl:grid-cols-2">
             {filteredWorkflows.map((workflow) => {
               const isUpdating = updatingIds.has(workflow.id);
               const isDeleting = deletingIds.has(workflow.id);
@@ -594,7 +605,7 @@ export default function WorkflowsPage() {
               return (
                 <article
                   key={workflow.id}
-                  className="flex min-w-0 flex-col rounded-2xl border border-border-default bg-bg-card p-5 transition-colors hover:border-border-hover sm:p-6 relative group"
+                  className="fm-workflow-card relative flex min-w-0 flex-col rounded-2xl border border-border-default bg-bg-card p-5 transition-colors hover:border-border-hover sm:p-6 group"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">

@@ -4,11 +4,11 @@ import Topbar from './Topbar';
 
 export default function AppLayout() {
   return (
-    <div className="flex min-h-screen bg-bg-primary">
+    <div className="fm-app-shell flex min-h-screen w-full">
       <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
-        <main className="flex-1 overflow-y-auto">
+        <main className="fm-main flex-1 overflow-x-hidden overflow-y-auto">
           <Outlet />
         </main>
       </div>

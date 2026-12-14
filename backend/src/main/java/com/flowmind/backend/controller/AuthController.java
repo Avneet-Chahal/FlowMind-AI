@@ -2,6 +2,7 @@ package com.flowmind.backend.controller;
 
 import com.flowmind.backend.dto.ApiResponse;
 import com.flowmind.backend.dto.AuthResponse;
+import com.flowmind.backend.dto.ChangePasswordRequest;
 import com.flowmind.backend.dto.LoginRequest;
 import com.flowmind.backend.dto.RegisterRequest;
 import com.flowmind.backend.model.User;
@@ -9,8 +10,8 @@ import com.flowmind.backend.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -37,11 +38,18 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<AuthResponse.UserDto>> me() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        User user = (User) auth.getPrincipal();
+    public ResponseEntity<ApiResponse<AuthResponse.UserDto>> me(@AuthenticationPrincipal User user) {
         AuthResponse.UserDto profile = authService.getProfile(user.getId());
         return ResponseEntity.ok(ApiResponse.success(profile));
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            @AuthenticationPrincipal User user
+    ) {
+        authService.changePassword(user.getId(), request);
+        return ResponseEntity.ok(ApiResponse.success(null, "Password changed successfully"));
     }
 
     @PostMapping("/logout")

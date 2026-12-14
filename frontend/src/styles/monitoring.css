@@ -1,0 +1,302 @@
+.fm-monitoring-page {
+  --color-bg-primary: #080c18;
+  --color-bg-secondary: #0b1224;
+  --color-bg-card: #0e1527;
+  --color-bg-elevated: #141d33;
+  --color-bg-hover: #1a2540;
+  --color-bg-input: #10182b;
+  --color-fm-text-primary: #f3f5ff;
+  --color-fm-text-secondary: #aab6d0;
+  --color-fm-text-muted: #8290ad;
+  --color-brand-orange: #a78bfa;
+  --color-brand-orange-hover: #c4b5fd;
+  --color-brand-orange-light: rgba(167, 139, 250, 0.12);
+  --color-brand-emerald: #8b5cf6;
+  --color-brand-emerald-hover: #a78bfa;
+  --color-brand-forest: #2563eb;
+  --color-brand-forest-hover: #3b82f6;
+  --color-brand-mint: #22d3ee;
+  --color-brand-mint-hover: #67e8f9;
+  --color-brand-cobalt: #3b82f6;
+  --color-brand-cobalt-hover: #60a5fa;
+  --color-border-default: rgba(148, 163, 184, 0.16);
+  --color-border-hover: rgba(167, 139, 250, 0.42);
+  --color-border-active: #8b5cf6;
+  --color-status-success: #34d399;
+  --color-status-warning: #fbbf24;
+  --color-status-error: #fb7185;
+  --color-status-info: #60a5fa;
+  position: relative;
+  color: var(--color-fm-text-primary);
+}
+
+.fm-app-shell:has(.fm-monitoring-page) {
+  background: #080c18;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-main {
+  background:
+    radial-gradient(ellipse at 86% 0%, rgba(37, 99, 235, 0.1), transparent 34rem),
+    radial-gradient(ellipse at 18% 0%, rgba(124, 58, 237, 0.08), transparent 32rem),
+    #080c18;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar {
+  color: #aab6d0;
+  background: rgba(11, 16, 32, 0.96) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-brand,
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-bottom {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-brand > div:first-child {
+  background: linear-gradient(135deg, #7c3aed, #2563eb) !important;
+  box-shadow: 0 5px 20px rgba(109, 40, 217, 0.34) !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-brand-text span {
+  color: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-nav-row,
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-bottom-row {
+  color: #aab6d0 !important;
+  border-radius: 11px !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-nav-row:hover,
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-bottom-row:hover {
+  color: #fff !important;
+  background: rgba(148, 163, 184, 0.09) !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-nav-row.fm-active,
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-bottom-row.fm-active {
+  color: #fff !important;
+  background: linear-gradient(110deg, rgba(124, 58, 237, 0.28), rgba(37, 99, 235, 0.16)) !important;
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.2);
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-nav-row.fm-active svg,
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-bottom-row.fm-active svg {
+  color: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-nav-row.fm-active > span:first-child {
+  background: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-collapse {
+  color: #aab6d0 !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-sidebar .sidebar-collapse:hover {
+  color: #fff !important;
+  background: rgba(148, 163, 184, 0.09) !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-topbar {
+  --color-bg-card: #0e1527;
+  --color-bg-elevated: #141d33;
+  --color-bg-hover: #1a2540;
+  --color-bg-input: #10182b;
+  --color-fm-text-primary: #f3f5ff;
+  --color-fm-text-secondary: #aab6d0;
+  --color-fm-text-muted: #8290ad;
+  --color-brand-orange: #a78bfa;
+  --color-brand-orange-light: rgba(167, 139, 250, 0.12);
+  --color-border-default: rgba(148, 163, 184, 0.16);
+  color: #aab6d0;
+  background: rgba(8, 12, 24, 0.82) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+  backdrop-filter: blur(18px);
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-topbar button:hover {
+  background: rgba(148, 163, 184, 0.1) !important;
+}
+
+.fm-app-shell:has(.fm-monitoring-page) .fm-topbar .bg-border-default {
+  background: rgba(148, 163, 184, 0.2) !important;
+}
+
+.fm-monitoring-page .fm-monitoring-header {
+  align-items: center;
+  min-height: 166px;
+  padding: clamp(1.35rem, 3vw, 2rem);
+  border: 1px solid rgba(167, 139, 250, 0.2);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 88% 0%, rgba(34, 211, 238, 0.1), transparent 24rem),
+    radial-gradient(ellipse at 98% 90%, rgba(37, 99, 235, 0.16), transparent 28rem),
+    linear-gradient(115deg, rgba(76, 29, 149, 0.22), rgba(15, 23, 42, 0.91) 58%, rgba(17, 24, 48, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 16px 42px rgba(1, 5, 18, 0.18);
+}
+
+.fm-monitoring-page .fm-monitoring-header h1 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.04em;
+}
+
+.fm-monitoring-page .fm-monitoring-header-icon {
+  box-shadow: 0 0 22px rgba(139, 92, 246, 0.2);
+}
+
+.fm-monitoring-page .fm-monitoring-controls {
+  flex-shrink: 0;
+}
+
+.fm-monitoring-page .fm-monitoring-controls > button {
+  min-height: 40px;
+  border-color: rgba(148, 163, 184, 0.2);
+  background: rgba(10, 16, 31, 0.62);
+  backdrop-filter: blur(12px);
+}
+
+.fm-monitoring-page .fm-monitoring-controls > button:hover {
+  border-color: rgba(167, 139, 250, 0.45);
+  background: rgba(30, 41, 66, 0.76);
+}
+
+.fm-monitoring-page .fm-monitoring-controls button[class*="border-brand-emerald/30"] {
+  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(16, 185, 129, 0.1);
+  color: #6ee7b7;
+}
+
+.fm-monitoring-page .fm-monitoring-overview {
+  min-height: 142px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 20px;
+  box-shadow: 0 12px 34px rgba(1, 5, 18, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.fm-monitoring-page .fm-monitoring-overview[class*="border-brand-emerald/30"] {
+  border-color: rgba(52, 211, 153, 0.3);
+  background: linear-gradient(100deg, rgba(16, 185, 129, 0.12), rgba(17, 25, 45, 0.91) 48%, rgba(37, 99, 235, 0.09));
+}
+
+.fm-monitoring-page .fm-monitoring-overview[class*="border-status-warning/40"] {
+  border-color: rgba(251, 191, 36, 0.34);
+  background: linear-gradient(100deg, rgba(217, 119, 6, 0.13), rgba(17, 25, 45, 0.92) 48%, rgba(37, 99, 235, 0.08));
+}
+
+.fm-monitoring-page .fm-monitoring-overview[class*="border-status-error/40"] {
+  border-color: rgba(251, 113, 133, 0.36);
+  background: linear-gradient(100deg, rgba(190, 18, 60, 0.15), rgba(17, 25, 45, 0.92) 48%, rgba(37, 99, 235, 0.08));
+}
+
+.fm-monitoring-page .fm-monitoring-overview[class*="border-border-default"] {
+  border-color: rgba(148, 163, 184, 0.17);
+  background: linear-gradient(100deg, rgba(17, 25, 45, 0.95), rgba(14, 21, 39, 0.95));
+}
+
+.fm-monitoring-page .fm-monitoring-services > div > .fm-monitoring-service-card,
+.fm-monitoring-page .fm-monitoring-incidents {
+  border-color: rgba(148, 163, 184, 0.15);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(17, 25, 45, 0.96), rgba(12, 18, 34, 0.98));
+  box-shadow: 0 10px 30px rgba(1, 5, 18, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.fm-monitoring-page .fm-monitoring-service-card {
+  min-height: 228px;
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.fm-monitoring-page .fm-monitoring-service-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(167, 139, 250, 0.34);
+  box-shadow: 0 15px 34px rgba(1, 5, 18, 0.24);
+}
+
+.fm-monitoring-page .fm-monitoring-service-card > div:last-child {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.fm-monitoring-page .fm-monitoring-incidents > div:first-child {
+  border-color: rgba(148, 163, 184, 0.14);
+  background: rgba(20, 29, 51, 0.3);
+}
+
+.fm-monitoring-page .fm-monitoring-incidents table {
+  min-width: 860px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.fm-monitoring-page .fm-monitoring-incidents thead {
+  background: rgba(20, 29, 51, 0.7);
+}
+
+.fm-monitoring-page .fm-monitoring-incidents th {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  white-space: nowrap;
+}
+
+.fm-monitoring-page .fm-monitoring-incidents tbody tr:not(:last-child) td {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+}
+
+.fm-monitoring-page .fm-monitoring-incidents tbody tr:hover {
+  background: rgba(30, 41, 66, 0.48);
+}
+
+.fm-monitoring-page .fm-monitoring-incidents tbody tr[role="button"] {
+  cursor: pointer;
+}
+
+.fm-monitoring-page [role="alert"] {
+  border-color: rgba(251, 113, 133, 0.31);
+  background: rgba(159, 18, 57, 0.12);
+}
+
+.fm-monitoring-page .fm-monitoring-modal {
+  border-color: rgba(167, 139, 250, 0.25);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(17, 25, 45, 0.99), rgba(9, 14, 28, 0.99));
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.48), 0 0 40px rgba(91, 33, 182, 0.12);
+}
+
+.fm-monitoring-page .fm-monitoring-modal > header,
+.fm-monitoring-page .fm-monitoring-modal > footer {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.fm-monitoring-page .fm-monitoring-modal > footer {
+  background: rgba(11, 18, 36, 0.6);
+}
+
+.fm-monitoring-page button:focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.72);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .fm-monitoring-page .fm-monitoring-header {
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .fm-monitoring-page .fm-monitoring-controls {
+    width: 100%;
+  }
+
+  .fm-monitoring-page .fm-monitoring-controls > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .fm-monitoring-page .fm-monitoring-overview {
+    padding: 1rem;
+  }
+
+  .fm-monitoring-page .fm-monitoring-service-card {
+    min-height: 0;
+  }
+}

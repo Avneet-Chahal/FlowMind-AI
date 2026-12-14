@@ -16,12 +16,16 @@ import {
 import toast from 'react-hot-toast';
 import Button from '@/components/common/Button';
 import { checkFullSystemHealth, type SystemHealthState } from '@/services/healthService';
+import { fetchRecentIncidents } from '@/services/dashboardService';
+import { getExecutionErrorMessage } from '@/services/executionService';
+import type { WorkflowIncident } from '@/types/monitoring';
+import '@/styles/monitoring.css';
 
 interface ServiceHealthCard {
   id: string;
   name: string;
   category: 'core' | 'ai' | 'gemini';
-  status: 'OPERATIONAL' | 'DOWN';
+  status: 'OPERATIONAL' | 'DOWN' | 'CHECKING';
   latencyMs: number | null;
   version: string;
   details: string;
@@ -30,78 +34,15 @@ interface ServiceHealthCard {
   error?: string;
 }
 
-interface FailureLog {
-  id: string;
-  timestamp: string;
-  workflowName: string;
-  workflowId: string;
-  nodeId: string;
-  nodeType: string;
-  errorType: string;
-  errorMessage: string;
-  severity: 'HIGH' | 'MEDIUM' | 'LOW';
-  stackTrace: string;
-  resolved: boolean;
-}
-
-const INITIAL_FAILURES: FailureLog[] = [
-  {
-    id: 'fail_8819',
-    timestamp: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
-    workflowName: 'Document Vector Ingestion',
-    workflowId: 'wf_3',
-    nodeId: 'pdf-chunk-extractor',
-    nodeType: 'transformation',
-    errorType: 'SecurityException',
-    errorMessage: 'PDF standard encryption flag active. Password required to extract text stream.',
-    severity: 'HIGH',
-    stackTrace: `com.flowmind.backend.exception.PdfSecurityException: Document is encrypted
-  at com.flowmind.backend.service.DocumentParser.extract(DocumentParser.java:142)
-  at com.flowmind.backend.service.WorkflowExecutionService.executeNode(WorkflowExecutionService.java:284)
-  at com.flowmind.backend.service.WorkflowExecutionService.execute(WorkflowExecutionService.java:119)
-  at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:186)`,
-    resolved: false,
-  },
-  {
-    id: 'fail_8804',
-    timestamp: new Date(Date.now() - 1000 * 60 * 95).toISOString(),
-    workflowName: 'Customer Onboarding Agent',
-    workflowId: 'wf_2',
-    nodeId: 'external-enricher',
-    nodeType: 'action',
-    errorType: 'ConnectTimeoutException',
-    errorMessage: 'Socket timeout 5000ms exceeded while connecting to https://api.vendor-enrich.io/v1/lookup',
-    severity: 'MEDIUM',
-    stackTrace: `java.net.http.HttpTimeoutException: request timed out after 5000ms
-  at java.net.http/jdk.internal.net.http.HttpClientImpl.send(HttpClientImpl.java:936)
-  at com.flowmind.backend.service.VendorClient.lookup(VendorClient.java:64)
-  at com.flowmind.backend.service.WorkflowExecutionService.executeNode(WorkflowExecutionService.java:310)`,
-    resolved: true,
-  },
-  {
-    id: 'fail_8791',
-    timestamp: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
-    workflowName: 'Security Vulnerability Scan',
-    workflowId: 'wf_4',
-    nodeId: 'cve-database-matcher',
-    nodeType: 'retrieval',
-    errorType: 'RateLimitWarning',
-    errorMessage: 'CVE advisory mirror returned HTTP 429 Too Many Requests. Fallback cache utilized.',
-    severity: 'LOW',
-    stackTrace: `com.flowmind.backend.exception.RateLimitException: HTTP 429 retry-after: 30s
-  at com.flowmind.backend.service.CveClient.fetch(CveClient.java:91)
-  at com.flowmind.backend.service.WorkflowExecutionService.executeNode(WorkflowExecutionService.java:298)`,
-    resolved: true,
-  },
-];
-
 export default function MonitoringPage() {
   const [healthState, setHealthState] = useState<SystemHealthState | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [autoPoll, setAutoPoll] = useState(true);
-  const [failures, setFailures] = useState<FailureLog[]>(INITIAL_FAILURES);
-  const [selectedFailure, setSelectedFailure] = useState<FailureLog | null>(null);
+  const [incidents, setIncidents] = useState<WorkflowIncident[]>([]);
+  const [incidentsLoading, setIncidentsLoading] = useState(true);
+  const [incidentsError, setIncidentsError] = useState<string | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState<WorkflowIncident | null>(null);
   const [copied, setCopied] = useState(false);
   const pollIntervalRef = useRef<number | null>(null);
 
@@ -125,9 +66,25 @@ export default function MonitoringPage() {
     }
   }, []);
 
+  const loadIncidents = useCallback(async () => {
+    try {
+      const records = await fetchRecentIncidents();
+      setIncidents(records);
+      setIncidentsError(null);
+    } catch (error: unknown) {
+      setIncidentsError(getExecutionErrorMessage(error, 'Failed to load recorded failures.'));
+    } finally {
+      setIncidentsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadHealth(false);
   }, [loadHealth]);
+
+  useEffect(() => {
+    void loadIncidents();
+  }, [loadIncidents]);
 
   // Periodic polling every 15 seconds
   useEffect(() => {
@@ -138,22 +95,13 @@ export default function MonitoringPage() {
 
     pollIntervalRef.current = window.setInterval(() => {
       void loadHealth(false);
+      void loadIncidents();
     }, 15000);
 
     return () => {
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
     };
-  }, [autoPoll, loadHealth]);
-
-  function handleResolve(id: string) {
-    setFailures((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, resolved: true } : f))
-    );
-    if (selectedFailure?.id === id) {
-      setSelectedFailure((prev) => (prev ? { ...prev, resolved: true } : null));
-    }
-    toast.success('Incident marked as resolved.');
-  }
+  }, [autoPoll, loadHealth, loadIncidents]);
 
   function handleCopy(text: string) {
     navigator.clipboard.writeText(text);
@@ -171,12 +119,14 @@ export default function MonitoringPage() {
       id: 'spring-backend',
       name: 'Spring Boot Core API',
       category: 'core',
-      status: healthState?.backend.status ?? 'DOWN',
+      status: isLoading && !healthState ? 'CHECKING' : healthState?.backend.status ?? 'DOWN',
       latencyMs: healthState?.backend.latencyMs ?? null,
       version: healthState?.backend.version ?? 'Spring Boot 3.4 / JDK 17',
-      rawStatus: healthState?.backend.rawStatus ?? 'unreachable',
+      rawStatus: healthState?.backend.rawStatus ?? (isLoading ? 'checking' : 'unreachable'),
       error: healthState?.backend.error,
-      details: backendOk
+      details: isLoading && !healthState
+        ? 'Waiting for the Spring Boot health check to complete.'
+        : backendOk
         ? 'Core REST gateway, authentication filters, and relational workflow orchestration verified.'
         : 'Spring Boot service is unreachable or returned an unhealthy status.',
     },
@@ -184,12 +134,14 @@ export default function MonitoringPage() {
       id: 'fastapi-ai',
       name: 'FastAPI AI Gateway',
       category: 'ai',
-      status: healthState?.aiGateway.status ?? 'DOWN',
+      status: isLoading && !healthState ? 'CHECKING' : healthState?.aiGateway.status ?? 'DOWN',
       latencyMs: healthState?.aiGateway.latencyMs ?? null,
       version: healthState?.aiGateway.version ?? 'Python 3.13 / FastAPI',
-      rawStatus: healthState?.aiGateway.rawStatus ?? 'unreachable',
+      rawStatus: healthState?.aiGateway.rawStatus ?? (isLoading ? 'checking' : 'unreachable'),
       error: healthState?.aiGateway.error,
-      details: aiOk
+      details: isLoading && !healthState
+        ? 'Waiting for the FastAPI health check to complete.'
+        : aiOk
         ? 'AI gateway is online. Agent reasoning loop and RAG vector retrieval pipelines active.'
         : 'Python FastAPI AI microservice is offline or unreachable.',
     },
@@ -197,24 +149,34 @@ export default function MonitoringPage() {
       id: 'gemini-upstream',
       name: 'Gemini Model Inference',
       category: 'gemini',
-      status: healthState?.aiGateway.geminiConfigured ? 'OPERATIONAL' : 'DOWN',
+      status: isLoading && !healthState
+        ? 'CHECKING'
+        : healthState?.aiGateway.geminiConfigured
+          ? 'OPERATIONAL'
+          : 'DOWN',
       latencyMs: healthState?.aiGateway.latencyMs ?? null,
       version: 'Google Gemini 1.5 Pro / Flash',
-      rawStatus: healthState?.aiGateway.geminiConfigured ? 'configured' : 'not_configured',
+      rawStatus: isLoading && !healthState
+        ? 'checking'
+        : healthState?.aiGateway.geminiConfigured
+          ? 'configured'
+          : 'not_configured',
       geminiReady: healthState?.aiGateway.geminiConfigured,
-      details: healthState?.aiGateway.geminiConfigured
+      details: isLoading && !healthState
+        ? 'Waiting for the AI service configuration check to complete.'
+        : healthState?.aiGateway.geminiConfigured
         ? 'GEMINI_API_KEY verified in environment. Ready for prompt inference and tool execution.'
         : 'GEMINI_API_KEY is not configured in the AI service environment. LLM calls will fail or fall back.',
     },
   ];
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-5 sm:p-6 lg:p-8">
+    <div className="fm-monitoring-page mx-auto max-w-[1500px] space-y-6 p-4 sm:p-6 xl:p-8">
       {/* Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="fm-monitoring-header flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-brand-emerald/15 text-brand-mint">
+            <span className="fm-monitoring-header-icon flex h-6 w-6 items-center justify-center rounded-lg bg-brand-emerald/15 text-brand-mint">
               <Activity size={14} />
             </span>
             <p className="text-sm font-medium text-brand-emerald">System Operations</p>
@@ -227,7 +189,7 @@ export default function MonitoringPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="fm-monitoring-controls flex flex-wrap items-center gap-2">
           {/* Polling Toggle */}
           <button
             type="button"
@@ -251,7 +213,10 @@ export default function MonitoringPage() {
             type="button"
             variant="secondary"
             size="sm"
-            onClick={() => void loadHealth(true)}
+            onClick={() => {
+              void loadHealth(true);
+              void loadIncidents();
+            }}
             disabled={isRefreshing}
           >
             <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} />
@@ -262,7 +227,7 @@ export default function MonitoringPage() {
 
       {/* Cluster Overview Banner */}
       <section
-        className={`rounded-2xl border p-5 shadow-lg transition-colors ${
+        className={`fm-monitoring-overview rounded-2xl border p-5 shadow-lg transition-colors ${
           isLoading
             ? 'border-border-default bg-bg-card'
             : allSystemsOk
@@ -334,32 +299,54 @@ export default function MonitoringPage() {
               <span className="text-fm-text-muted block text-[11px]">Backend API</span>
               <span
                 className={`font-mono text-sm font-bold ${
-                  backendOk ? 'text-brand-mint' : 'text-status-error'
+                  isLoading
+                    ? 'text-fm-text-muted'
+                    : backendOk
+                      ? 'text-brand-mint'
+                      : 'text-status-error'
                 }`}
               >
-                {backendOk ? `${healthState?.backend.latencyMs ?? 0}ms` : 'Down'}
+                {isLoading
+                  ? 'Checking'
+                  : backendOk
+                    ? healthState?.backend.latencyMs !== null && healthState?.backend.latencyMs !== undefined
+                      ? `${healthState.backend.latencyMs}ms`
+                      : '—'
+                    : 'Down'}
               </span>
             </div>
             <div>
               <span className="text-fm-text-muted block text-[11px]">AI Gateway</span>
               <span
                 className={`font-mono text-sm font-bold ${
-                  aiOk ? 'text-brand-mint' : 'text-status-error'
+                  isLoading
+                    ? 'text-fm-text-muted'
+                    : aiOk
+                      ? 'text-brand-mint'
+                      : 'text-status-error'
                 }`}
               >
-                {aiOk ? `${healthState?.aiGateway.latencyMs ?? 0}ms` : 'Down'}
+                {isLoading
+                  ? 'Checking'
+                  : aiOk
+                    ? healthState?.aiGateway.latencyMs !== null && healthState?.aiGateway.latencyMs !== undefined
+                      ? `${healthState.aiGateway.latencyMs}ms`
+                      : '—'
+                    : 'Down'}
               </span>
             </div>
             <div>
               <span className="text-fm-text-muted block text-[11px]">Gemini Ready</span>
               <span
                 className={`font-mono text-sm font-bold ${
-                  healthState?.aiGateway.geminiConfigured
+                  isLoading
+                    ? 'text-fm-text-muted'
+                    : healthState?.aiGateway.geminiConfigured
                     ? 'text-status-success'
                     : 'text-status-warning'
                 }`}
               >
-                {healthState?.aiGateway.geminiConfigured ? 'Ready' : 'Not Configured'}
+                {isLoading ? 'Checking' : healthState?.aiGateway.geminiConfigured ? 'Ready' : 'Not Configured'}
               </span>
             </div>
           </div>
@@ -367,18 +354,19 @@ export default function MonitoringPage() {
       </section>
 
       {/* Microservice Diagnostics Grid */}
-      <section className="space-y-3">
+      <section className="fm-monitoring-services space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-fm-text-muted">
           Active Microservice Health
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {serviceCards.map((svc) => {
             const isOperational = svc.status === 'OPERATIONAL';
+            const isChecking = svc.status === 'CHECKING';
 
             return (
               <div
                 key={svc.id}
-                className="rounded-2xl border border-border-default bg-bg-card p-5 hover:border-border-hover transition-all flex flex-col justify-between space-y-4 shadow-sm"
+                className="fm-monitoring-service-card rounded-2xl border border-border-default bg-bg-card p-5 hover:border-border-hover transition-all flex flex-col justify-between space-y-4 shadow-sm"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -402,6 +390,10 @@ export default function MonitoringPage() {
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
                         isOperational
                           ? 'bg-status-success/15 border border-status-success/30 text-status-success'
+                          : isChecking
+                          ? 'border-brand-cobalt/30 bg-brand-cobalt/10 text-brand-cobalt'
+                          : svc.rawStatus === 'not_configured'
+                          ? 'bg-status-warning/15 border border-status-warning/30 text-status-warning'
                           : 'bg-status-error/15 border border-status-error/30 text-status-error'
                       }`}
                     >
@@ -409,6 +401,11 @@ export default function MonitoringPage() {
                         <>
                           <CheckCircle2 size={12} />
                           Active
+                        </>
+                      ) : isChecking ? (
+                        <>
+                          <Loader2 size={12} className="animate-spin" />
+                          Checking
                         </>
                       ) : (
                         <>
@@ -456,22 +453,28 @@ export default function MonitoringPage() {
         </p>
       </section>
 
-      {/* Node-Level Failure Logs & Diagnostics */}
-      <section className="rounded-2xl border border-border-default bg-bg-card overflow-hidden shadow-sm">
+      {/* Persisted workflow failures */}
+      <section className="fm-monitoring-incidents rounded-2xl border border-border-default bg-bg-card overflow-hidden shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border-default px-5 py-4 gap-2">
           <div>
             <h2 className="text-base font-bold text-fm-text-primary flex items-center gap-2">
               <AlertCircle size={18} className="text-status-error" />
-              Node-Level Incident & Failure Log
+              Workflow Execution Failures
             </h2>
             <p className="text-xs text-fm-text-muted mt-0.5">
-              Recent step failures, exceptions, and retry events captured across pipeline execution nodes.
+              Failures recorded in persisted workflow execution and node results.
             </p>
           </div>
           <span className="text-xs font-mono text-fm-text-muted">
-            {failures.filter((f) => !f.resolved).length} Unresolved Incidents
+            {incidents.length} Recorded Failures
           </span>
         </div>
+
+        {incidentsError && (
+          <p role="alert" className="border-b border-status-error/30 bg-status-error/10 px-5 py-3 text-xs text-status-error">
+            Incident log unavailable: {incidentsError}
+          </p>
+        )}
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -479,61 +482,67 @@ export default function MonitoringPage() {
               <tr>
                 <th className="px-5 py-3">Timestamp</th>
                 <th className="px-4 py-3">Workflow & Node</th>
-                <th className="px-4 py-3">Error Classification</th>
+                <th className="px-4 py-3">Recorded Error</th>
                 <th className="px-4 py-3">Severity</th>
-                <th className="px-4 py-3">Resolution</th>
+                <th className="px-4 py-3">Status</th>
                 <th className="px-5 py-3 text-right">Diagnostic</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-default/50 text-xs">
-              {failures.map((fail) => (
+              {incidentsLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-8 text-center text-fm-text-muted">
+                    Loading recorded failures…
+                  </td>
+                </tr>
+              ) : incidents.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-8 text-center text-fm-text-muted">
+                    {incidentsError
+                      ? 'Recorded failures could not be loaded.'
+                      : 'No persisted workflow failures were found.'}
+                  </td>
+                </tr>
+              ) : incidents.map((incident) => (
                 <tr
-                  key={fail.id}
+                  key={incident.id}
                   className="hover:bg-bg-elevated/35 transition-colors cursor-pointer"
-                  onClick={() => setSelectedFailure(fail)}
+                  onClick={() => setSelectedIncident(incident)}
                 >
                   <td className="px-5 py-3.5 font-mono text-fm-text-muted whitespace-nowrap">
-                    {new Date(fail.timestamp).toLocaleTimeString()}
+                    {new Date(incident.timestamp).toLocaleString()}
                   </td>
                   <td className="px-4 py-3.5">
-                    <p className="font-semibold text-fm-text-primary">{fail.workflowName}</p>
-                    <p className="text-[11px] font-mono text-brand-mint mt-0.5">{fail.nodeId}</p>
+                    <p className="font-semibold text-fm-text-primary">{incident.workflowName}</p>
+                    <p className="text-[11px] font-mono text-brand-mint mt-0.5">
+                      {incident.nodeId ?? 'Workflow execution'}
+                      {incident.nodeType ? ` · ${incident.nodeType}` : ''}
+                    </p>
                   </td>
                   <td className="px-4 py-3.5">
-                    <span className="font-mono text-status-error font-semibold block">{fail.errorType}</span>
-                    <span className="text-fm-text-muted text-[11px] truncate max-w-xs block mt-0.5">{fail.errorMessage}</span>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                        fail.severity === 'HIGH'
-                          ? 'bg-status-error/15 text-status-error border border-status-error/30'
-                          : fail.severity === 'MEDIUM'
-                            ? 'bg-status-warning/15 text-status-warning border border-status-warning/30'
-                            : 'bg-bg-elevated text-fm-text-muted border border-border-default'
-                      }`}
-                    >
-                      {fail.severity}
+                    <span className="text-fm-text-muted text-[11px] line-clamp-2">
+                      {incident.error || 'No error detail was persisted.'}
                     </span>
                   </td>
                   <td className="px-4 py-3.5">
-                    {fail.resolved ? (
-                      <span className="inline-flex items-center gap-1 text-status-success font-medium">
-                        <CheckCircle2 size={13} /> Resolved
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-status-error font-medium">
-                        <AlertCircle size={13} /> Active
-                      </span>
-                    )}
+                    <span
+                      className="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-bg-elevated text-fm-text-muted border border-border-default"
+                    >
+                      {incident.severity || 'Not recorded'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <span className="inline-flex items-center gap-1 text-status-error font-medium">
+                      <AlertCircle size={13} /> {incident.status}
+                    </span>
                   </td>
                   <td className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      onClick={() => setSelectedFailure(fail)}
+                      onClick={() => setSelectedIncident(incident)}
                       className="px-2.5 py-1 rounded-lg bg-bg-elevated border border-border-default text-xs font-mono text-brand-mint hover:border-brand-emerald transition-colors cursor-pointer"
                     >
-                      Trace
+                      Details
                     </button>
                   </td>
                 </tr>
@@ -543,18 +552,18 @@ export default function MonitoringPage() {
         </div>
       </section>
 
-      {/* Stack Trace Diagnostic Modal */}
-      {selectedFailure && (
+      {/* Persisted failure details */}
+      {selectedIncident && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+          className="fm-monitoring-modal-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setSelectedFailure(null);
+            if (e.target === e.currentTarget) setSelectedIncident(null);
           }}
         >
           <div
             role="dialog"
             aria-modal="true"
-            className="my-auto w-full max-w-2xl rounded-2xl border border-border-default bg-bg-card shadow-2xl flex flex-col overflow-hidden"
+            className="fm-monitoring-modal my-auto w-full max-w-2xl rounded-2xl border border-border-default bg-bg-card shadow-2xl flex flex-col overflow-hidden"
           >
             <header className="flex items-center justify-between border-b border-border-default px-5 py-4">
               <div className="flex items-center gap-2.5">
@@ -563,16 +572,17 @@ export default function MonitoringPage() {
                 </span>
                 <div>
                   <h3 className="text-base font-bold text-fm-text-primary">
-                    Diagnostic Trace: {selectedFailure.errorType}
+                    Persisted Failure Details
                   </h3>
                   <p className="text-xs text-fm-text-muted font-mono">
-                    {selectedFailure.workflowName} • Node: {selectedFailure.nodeId}
+                    {selectedIncident.workflowName}
+                    {selectedIncident.nodeId ? ` · Node: ${selectedIncident.nodeId}` : ' · Workflow execution'}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedFailure(null)}
+                onClick={() => setSelectedIncident(null)}
                 className="rounded-lg p-2 text-fm-text-muted hover:bg-bg-elevated hover:text-fm-text-primary"
               >
                 <X size={18} />
@@ -582,47 +592,65 @@ export default function MonitoringPage() {
             <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-fm-text-muted mb-1">
-                  Error Message
+                  Recorded Error
                 </p>
                 <p className="p-3 rounded-xl border border-status-error/30 bg-status-error/10 text-xs font-mono text-status-error leading-relaxed">
-                  {selectedFailure.errorMessage}
+                  {selectedIncident.error || 'No error detail was persisted.'}
                 </p>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-fm-text-muted">
-                    Stack Trace & Execution Frames
+              <div className="rounded-xl border border-border-default bg-bg-primary p-4">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-fm-text-muted mb-3">
+                  Persisted Record
+                </h4>
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <dt className="text-fm-text-muted">Status</dt>
+                    <dd className="mt-1 font-mono text-fm-text-primary">{selectedIncident.status}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-fm-text-muted">Severity</dt>
+                    <dd className="mt-1 font-mono text-fm-text-primary">{selectedIncident.severity || 'Not recorded'}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-fm-text-muted">Timestamp</dt>
+                    <dd className="mt-1 font-mono text-fm-text-primary">
+                      {new Date(selectedIncident.timestamp).toLocaleString()}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-fm-text-muted">Node type</dt>
+                    <dd className="mt-1 font-mono text-fm-text-primary">{selectedIncident.nodeType || 'Not applicable'}</dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-fm-text-muted">Execution ID</dt>
+                    <dd className="mt-1 break-all font-mono text-fm-text-primary">{selectedIncident.executionId}</dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-fm-text-muted">Workflow ID</dt>
+                    <dd className="mt-1 break-all font-mono text-fm-text-primary">{selectedIncident.workflowId}</dd>
+                  </div>
+                </dl>
+                <div className="mt-4 flex items-center justify-between border-t border-border-default pt-3">
+                  <p className="text-[11px] text-fm-text-muted">
+                    Stack traces and resolution status are not persisted.
                   </p>
                   <button
                     type="button"
-                    onClick={() => handleCopy(selectedFailure.stackTrace)}
-                    className="flex items-center gap-1 text-xs text-brand-mint hover:underline"
+                    onClick={() => handleCopy(selectedIncident.error ?? '')}
+                    disabled={!selectedIncident.error}
+                    className="flex items-center gap-1 text-xs text-brand-mint hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {copied ? <Check size={12} /> : <Copy size={12} />}
-                    <span>{copied ? 'Copied' : 'Copy Trace'}</span>
+                    <span>{copied ? 'Copied' : 'Copy Error'}</span>
                   </button>
                 </div>
-                <pre className="p-3.5 rounded-xl border border-border-default bg-bg-primary font-mono text-xs text-fm-text-secondary leading-relaxed overflow-x-auto">
-                  {selectedFailure.stackTrace}
-                </pre>
               </div>
             </div>
 
             <footer className="flex items-center justify-between border-t border-border-default px-5 py-3.5 bg-bg-secondary/40 text-xs">
-              <div>
-                {!selectedFailure.resolved && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => handleResolve(selectedFailure.id)}
-                  >
-                    <CheckCircle2 size={14} />
-                    Mark Resolved
-                  </Button>
-                )}
-              </div>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setSelectedFailure(null)}>
+              <span className="text-fm-text-muted">Showing persisted execution data only.</span>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setSelectedIncident(null)}>
                 Close
               </Button>
             </footer>

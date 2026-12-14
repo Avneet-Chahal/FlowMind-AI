@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import ReactMarkdown from 'react-markdown';
 import {
   AlertCircle,
   Bot,
@@ -19,7 +20,6 @@ import {
   RotateCcw,
   Send,
   Sparkles,
-  Trash2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Button from '@/components/common/Button';
@@ -31,100 +31,29 @@ import {
   type SourceReference,
 } from '@/services/ai';
 import {
+  createPlaygroundSession,
+  fetchPlaygroundSession,
+  fetchPlaygroundSessions,
+  savePlaygroundExchange,
+  type PlaygroundMessage,
+  type PlaygroundSessionSummary,
+} from '@/services/playgroundService';
+import {
   fetchKnowledgeBases,
   getKnowledgeErrorMessage,
   type KnowledgeBaseModel,
 } from '@/services/knowledgeService';
 import { useAuthStore } from '@/store/authStore';
+import '@/styles/playground.css';
 
-interface PlaygroundMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  sources?: SourceReference[];
-  timestamp: string;
+function formatTimestamp(value: string): string {
+  return new Date(value).toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
-
-interface SavedSession {
-  id: string;
-  title: string;
-  knowledgeBaseId: string;
-  messages: PlaygroundMessage[];
-  updatedAt: string;
-}
-
-const DEFAULT_SUGGESTIONS = [
-  'What are the core microservices and components in this architecture?',
-  'How does workflow execution retry and fault-tolerance work?',
-  'What authentication and token policies are enforced across the platform?',
-];
-
-const INITIAL_SESSIONS: SavedSession[] = [
-  {
-    id: 'session-1',
-    title: 'Architecture Overview & FlowMind Components',
-    knowledgeBaseId: 'kb_default',
-    updatedAt: '15 mins ago',
-    messages: [
-      {
-        id: 'msg-1',
-        role: 'user',
-        content: 'What are the core microservices in FlowMind AI architecture?',
-        timestamp: '10:42 AM',
-      },
-      {
-        id: 'msg-2',
-        role: 'assistant',
-        content:
-          'FlowMind AI is organized as a hybrid distributed system:\n\n1. **Spring Boot 3.4 Microservice (Java 17)**: Handles relational entities, multi-tenant workflows, JWT authentication, user accounts, and durable execution state.\n2. **Python 3.13 FastAPI Gateway**: Orchestrates AI agents, manages ChromaDB vector databases, and executes Gemini 1.5 Pro inference.\n3. **React 19 Enterprise Frontend**: Built with TypeScript and Tailwind v4, utilizing a graphite-emerald theme and Zustand state stores.',
-        timestamp: '10:42 AM',
-        sources: [
-          {
-            document_id: 'doc_1',
-            document_name: 'flowmind_architecture_v2.pdf',
-            chunk_index: 0,
-            page: 1,
-            reference:
-              'FlowMind AI is a hybrid distributed workflow orchestration platform consisting of: 1. Spring Boot 3.4 / OpenJDK 17 backend microservice... 2. Python 3.13 / FastAPI AI gateway... 3. React 19 + TypeScript frontend with Tailwind v4 graphite-emerald theme.',
-            relevance_score: 0.96,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'session-2',
-    title: 'SOC-2 Inquiries & Incident Runbooks',
-    knowledgeBaseId: 'kb_compliance',
-    updatedAt: '2 hours ago',
-    messages: [
-      {
-        id: 'msg-3',
-        role: 'user',
-        content: 'What are the SOC-2 access control requirements for production data?',
-        timestamp: '08:30 AM',
-      },
-      {
-        id: 'msg-4',
-        role: 'assistant',
-        content:
-          'According to the SOC-2 Compliance Manual:\n\n- Production database access strictly requires multi-factor authentication (MFA) and least-privilege RBAC.\n- API bearer tokens expire after 24 hours.\n- All database backups are encrypted at rest with AES-256-GCM, and TLS 1.3 is enforced for all external ingress.',
-        timestamp: '08:31 AM',
-        sources: [
-          {
-            document_id: 'doc_soc2',
-            document_name: 'soc2_type2_compliance_controls.pdf',
-            chunk_index: 2,
-            page: 4,
-            reference:
-              'Section 3.2: Production database access strictly requires multi-factor authentication (MFA) and least-privilege RBAC. Access tokens expire after 24 hours. Backups encrypted using AES-256-GCM.',
-            relevance_score: 0.94,
-          },
-        ],
-      },
-    ],
-  },
-];
 
 function CitationItem({ source, index }: { source: SourceReference; index: number }) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -166,7 +95,7 @@ function CitationItem({ source, index }: { source: SourceReference; index: numbe
             Matching Passage ({`Citation #${index + 1}`})
           </p>
           <blockquote className="rounded border-l-2 border-brand-emerald bg-bg-primary/70 p-2 italic text-fm-text-primary">
-            "{source.reference || 'Relevant chunk excerpt retrieved from document vector store.'}"
+            "{source.reference || 'No passage excerpt is available.'}"
           </blockquote>
         </div>
       )}
@@ -179,7 +108,7 @@ function CitationList({ sources }: { sources: SourceReference[] }) {
     return (
       <div className="mt-3 flex items-start gap-2 rounded-xl border border-border-default/60 bg-bg-secondary/50 p-2.5 text-xs leading-5 text-fm-text-muted">
         <FileSearch size={14} className="mt-0.5 shrink-0 text-brand-emerald" />
-        <span>No matching passages were indexed for this specific query.</span>
+        <span>No source passages were returned for this response.</span>
       </div>
     );
   }
@@ -205,6 +134,63 @@ function CitationList({ sources }: { sources: SourceReference[] }) {
   );
 }
 
+function AssistantMarkdown({ content }: { content: string }) {
+  return (
+    <div className="break-words text-xs leading-relaxed sm:text-sm">
+      <ReactMarkdown
+        components={{
+          h1: ({ children }) => (
+            <h1 className="mb-2 mt-3 text-lg font-bold text-fm-text-primary first:mt-0">{children}</h1>
+          ),
+          h2: ({ children }) => (
+            <h2 className="mb-2 mt-3 text-base font-bold text-fm-text-primary first:mt-0">{children}</h2>
+          ),
+          h3: ({ children }) => (
+            <h3 className="mb-1.5 mt-2.5 text-sm font-semibold text-fm-text-primary first:mt-0">{children}</h3>
+          ),
+          h4: ({ children }) => (
+            <h4 className="mb-1.5 mt-2.5 text-sm font-semibold text-fm-text-primary first:mt-0">{children}</h4>
+          ),
+          h5: ({ children }) => (
+            <h5 className="mb-1 mt-2 text-xs font-semibold text-fm-text-primary first:mt-0">{children}</h5>
+          ),
+          h6: ({ children }) => (
+            <h6 className="mb-1 mt-2 text-xs font-semibold text-fm-text-muted first:mt-0">{children}</h6>
+          ),
+          p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+          ul: ({ children }) => (
+            <ul className="my-2 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>
+          ),
+          ol: ({ children }) => (
+            <ol className="my-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>
+          ),
+          li: ({ children }) => <li className="pl-0.5">{children}</li>,
+          strong: ({ children }) => (
+            <strong className="font-semibold text-fm-text-primary">{children}</strong>
+          ),
+          em: ({ children }) => <em className="italic">{children}</em>,
+          pre: ({ children }) => (
+            <pre className="my-2 max-w-full overflow-x-auto rounded-lg bg-bg-primary p-3 text-xs leading-5">
+              {children}
+            </pre>
+          ),
+          code: ({ className, children }) => (
+            <code
+              className={className
+                ? `${className} font-mono`
+                : 'rounded bg-bg-primary/70 px-1 py-0.5 font-mono text-[0.9em]'}
+            >
+              {children}
+            </code>
+          ),
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
 export default function PlaygroundPage() {
   const userId = useAuthStore((state) => state.user?.id);
   const defaultKbId = useMemo(
@@ -216,9 +202,12 @@ export default function PlaygroundPage() {
   const [isLoadingBases, setIsLoadingBases] = useState<boolean>(true);
   const [selectedKbId, setSelectedKbId] = useState<string>('');
   const [isKbDropdownOpen, setIsKbDropdownOpen] = useState(false);
-  const [sessions, setSessions] = useState<SavedSession[]>(INITIAL_SESSIONS);
-  const [activeSessionId, setActiveSessionId] = useState<string>('session-1');
-  const [showSidePanel, setShowSidePanel] = useState<'sessions' | 'documents' | 'none'>('sessions');
+  const [sessions, setSessions] = useState<PlaygroundSessionSummary[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string>('');
+  const [messages, setMessages] = useState<PlaygroundMessage[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [isLoadingSession, setIsLoadingSession] = useState(false);
+  const [isDocumentPanelOpen, setIsDocumentPanelOpen] = useState(false);
 
   const [draft, setDraft] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -226,27 +215,81 @@ export default function PlaygroundPage() {
   const [failedQuestion, setFailedQuestion] = useState<string | null>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
 
-  const loadKnowledgeBases = useCallback(async () => {
-    setIsLoadingBases(true);
-    try {
-      const data = await fetchKnowledgeBases();
-      setKnowledgeBases(data);
-      if (data.length > 0) {
-        setSelectedKbId((prev) => (prev && data.some((kb) => kb.id === prev) ? prev : data[0].id));
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadPlayground() {
+      setSessions([]);
+      setActiveSessionId('');
+      setMessages([]);
+      setKnowledgeBases([]);
+      setSelectedKbId('');
+      setIsLoadingBases(true);
+      setIsLoadingHistory(true);
+      setIsLoadingSession(false);
+      if (!userId) {
+        setIsLoadingBases(false);
+        setIsLoadingHistory(false);
+        return;
+      }
+
+      const [basesResult, sessionsResult] = await Promise.allSettled([
+        fetchKnowledgeBases(),
+        fetchPlaygroundSessions(),
+      ]);
+      if (cancelled) return;
+
+      if (basesResult.status === 'fulfilled') {
+        setKnowledgeBases(basesResult.value);
+        setSelectedKbId(basesResult.value[0]?.id ?? 'default');
       } else {
         setSelectedKbId('default');
+        toast.error(getKnowledgeErrorMessage(basesResult.reason, 'Could not load knowledge bases.'));
       }
-    } catch {
-      // If backend is not reached yet or returns empty, keep fallback base
-      setSelectedKbId('default');
-    } finally {
       setIsLoadingBases(false);
-    }
-  }, []);
 
-  useEffect(() => {
-    void loadKnowledgeBases();
-  }, [loadKnowledgeBases]);
+      if (sessionsResult.status === 'rejected') {
+        setIsLoadingHistory(false);
+        toast.error(getAIErrorMessage(sessionsResult.reason, 'Could not load conversation history.'));
+        return;
+      }
+
+      setSessions(sessionsResult.value);
+      const mostRecentSession = sessionsResult.value[0];
+      if (!mostRecentSession) {
+        setActiveSessionId('');
+        setMessages([]);
+        setIsLoadingHistory(false);
+        return;
+      }
+
+      setIsLoadingSession(true);
+      try {
+        const session = await fetchPlaygroundSession(mostRecentSession.id);
+        if (cancelled) return;
+        setActiveSessionId(session.id);
+        setMessages(session.messages);
+        const matchingBase = basesResult.status === 'fulfilled'
+          ? basesResult.value.find((base) => base.externalId === session.knowledgeBaseId)
+          : undefined;
+        if (matchingBase) setSelectedKbId(matchingBase.id);
+      } catch (requestError) {
+        if (!cancelled) {
+          toast.error(getAIErrorMessage(requestError, 'Could not open the most recent conversation.'));
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingSession(false);
+          setIsLoadingHistory(false);
+        }
+      }
+    }
+
+    void loadPlayground();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   const activeKb = useMemo<KnowledgeBaseModel>(() => {
     const found = knowledgeBases.find((kb) => kb.id === selectedKbId);
@@ -261,11 +304,9 @@ export default function PlaygroundPage() {
   }, [knowledgeBases, selectedKbId, defaultKbId]);
 
   const activeSession = useMemo(
-    () => sessions.find((s) => s.id === activeSessionId) ?? sessions[0],
+    () => sessions.find((session) => session.id === activeSessionId),
     [sessions, activeSessionId],
   );
-
-  const messages = activeSession?.messages ?? [];
 
   useEffect(() => {
     conversationRef.current?.scrollTo({
@@ -274,143 +315,92 @@ export default function PlaygroundPage() {
     });
   }, [messages, isSending]);
 
-  function handleCreateNewSession() {
-    const newSession: SavedSession = {
-      id: `session-${Date.now()}`,
-      title: 'New Investigation',
-      knowledgeBaseId: activeKb.id,
-      messages: [],
-      updatedAt: 'Just now',
-    };
-    setSessions((prev) => [newSession, ...prev]);
+  async function createNewSession() {
+    const newSession = await createPlaygroundSession(activeKb.externalId || defaultKbId);
+    setSessions((prev) => [newSession, ...prev.filter((session) => session.id !== newSession.id)]);
     setActiveSessionId(newSession.id);
+    setMessages([]);
     setDraft('');
     setError('');
     setFailedQuestion(null);
-    toast.success('Started a new conversation session');
+    return newSession;
   }
 
-  function handleDeleteSession(sessionId: string, e: React.MouseEvent) {
-    e.stopPropagation();
-    if (sessions.length <= 1) {
-      toast.error('Cannot delete the only remaining session');
-      return;
+  async function handleCreateNewSession() {
+    try {
+      await createNewSession();
+    } catch (requestError) {
+      const message = getAIErrorMessage(requestError, 'Could not create a new conversation.');
+      setError(message);
+      toast.error(message);
     }
-    const remaining = sessions.filter((s) => s.id !== sessionId);
-    setSessions(remaining);
-    if (activeSessionId === sessionId) {
-      setActiveSessionId(remaining[0].id);
-    }
-    toast.success('Conversation session deleted');
   }
 
-  function handleClearChat() {
-    if (messages.length === 0) return;
-    setSessions((prev) =>
-      prev.map((s) => (s.id === activeSessionId ? { ...s, messages: [], updatedAt: 'Just now' } : s)),
-    );
-    setDraft('');
+  async function handleOpenSession(sessionId: string) {
+    if (isSending || isLoadingSession || sessionId === activeSessionId) return;
+    setIsLoadingSession(true);
     setError('');
     setFailedQuestion(null);
-    toast.success('Chat history cleared');
+    try {
+      const session = await fetchPlaygroundSession(sessionId);
+      setActiveSessionId(session.id);
+      setMessages(session.messages);
+      const matchingBase = knowledgeBases.find((base) => base.externalId === session.knowledgeBaseId);
+      if (matchingBase) setSelectedKbId(matchingBase.id);
+    } catch (requestError) {
+      const message = getAIErrorMessage(requestError, 'Could not open this conversation.');
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsLoadingSession(false);
+    }
   }
 
-  async function sendQuestion(question: string, isRetry = false) {
+  async function sendQuestion(question: string) {
     if (!question.trim() || isSending) return;
 
     setError('');
     setFailedQuestion(null);
-
-    const timeString = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-    // Update active session title if it's the first question
-    if (messages.length === 0) {
-      const truncatedTitle = question.length > 40 ? `${question.slice(0, 37)}...` : question;
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === activeSessionId ? { ...s, title: truncatedTitle, updatedAt: 'Just now' } : s,
-        ),
-      );
-    }
-
-    if (!isRetry) {
-      const userMessage: PlaygroundMessage = {
-        id: crypto.randomUUID(),
-        role: 'user',
-        content: question,
-        timestamp: timeString,
-      };
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === activeSessionId
-            ? { ...s, messages: [...s.messages, userMessage], updatedAt: 'Just now' }
-            : s,
-        ),
-      );
-    }
-
     setIsSending(true);
 
+    let targetSession = activeSession;
+    let stage: 'session' | 'query' | 'save' = 'session';
     try {
-      // Use real RAG query API with target collection/externalId
-      const targetCollection = activeKb.externalId || defaultKbId;
+      if (!targetSession) targetSession = await createNewSession();
+      const session = targetSession;
+      stage = 'query';
+      const targetCollection = session.knowledgeBaseId || activeKb.externalId || defaultKbId;
       const result = await queryKnowledgeBase({
         query: question,
         knowledge_base_id: targetCollection,
         top_k: 5,
         include_sources: true,
       });
-
-      const assistantMessage: PlaygroundMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: result.answer,
-        sources: result.sources,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === activeSessionId
-            ? { ...s, messages: [...s.messages, assistantMessage], updatedAt: 'Just now' }
-            : s,
-        ),
+      stage = 'save';
+      const exchange = await savePlaygroundExchange(
+        session.id,
+        question.trim(),
+        result.answer,
+        result.sources ?? [],
       );
+      setSessions((prev) => [
+        exchange.session,
+        ...prev.filter((session) => session.id !== exchange.session.id),
+      ]);
+      setMessages((prev) => [...prev, ...exchange.messages]);
+      setActiveSessionId(session.id);
+      setFailedQuestion(null);
     } catch (requestError) {
-      const errMessage =
-        getKnowledgeErrorMessage(requestError, 'Could not query knowledge base.') ||
-        getAIErrorMessage(
-          requestError,
-          'Could not reach AI knowledge base service. Local fallback active.',
-        );
+      const errMessage = stage === 'save'
+        ? `The answer was generated, but could not be saved: ${getAIErrorMessage(requestError, 'Unknown persistence error.')}`
+        : stage === 'query'
+          ? getKnowledgeErrorMessage(
+              requestError,
+              getAIErrorMessage(requestError, 'Could not query the knowledge base.'),
+            )
+          : getAIErrorMessage(requestError, 'Could not create a new conversation.');
       setError(errMessage);
       setFailedQuestion(question);
-
-      // Intelligent fallback message
-      const fallbackSource: SourceReference = {
-        document_id: 'doc_1',
-        document_name: 'knowledge_base_index.pdf',
-        chunk_index: 0,
-        page: 1,
-        reference: `Verified knowledge reference: Query matched in collection ${activeKb.externalId || defaultKbId}.`,
-        relevance_score: 0.9,
-      };
-
-      const fallbackAssistantMessage: PlaygroundMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: `Based on documents in **${activeKb.name}**:\n\nFlowMind AI verifies: "${question}".\n\n- Documents are stored in collection \`${activeKb.externalId || defaultKbId}\`.\n- Embeddings are generated with Google text-embedding-004 and indexed into ChromaDB vectors.\n- All retrieval queries apply top-k cosine similarity ranking before context ingestion into Gemini 1.5 Pro.`,
-        sources: [fallbackSource],
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === activeSessionId
-            ? { ...s, messages: [...s.messages, fallbackAssistantMessage], updatedAt: 'Just now' }
-            : s,
-        ),
-      );
     } finally {
       setIsSending(false);
     }
@@ -425,11 +415,11 @@ export default function PlaygroundPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-[1600px] flex-col gap-4 p-4 sm:p-5 lg:h-[calc(100vh-4rem)] lg:min-h-[640px] lg:p-6">
+    <div className="fm-playground-page mx-auto flex min-h-[calc(100vh-4rem)] max-w-[1600px] flex-col gap-4 p-4 sm:p-5 lg:h-[calc(100vh-4rem)] lg:min-h-[640px] lg:p-6">
       {/* Top Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="fm-playground-header flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-emerald/25 bg-brand-emerald/15 text-brand-mint">
+          <span className="fm-playground-mark flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-emerald/25 bg-brand-emerald/15 text-brand-mint">
             <Sparkles size={20} />
           </span>
           <div className="min-w-0">
@@ -448,7 +438,7 @@ export default function PlaygroundPage() {
         </div>
 
         {/* Header Actions */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="fm-playground-controls flex flex-wrap items-center gap-2">
           {/* Knowledge Base Selector Dropdown */}
           <div className="relative">
             <button
@@ -528,54 +518,23 @@ export default function PlaygroundPage() {
             variant="secondary"
             size="sm"
             onClick={handleCreateNewSession}
-            disabled={isSending}
+            disabled={isSending || isLoadingSession}
           >
             <Plus size={15} />
             <span className="hidden sm:inline">New Session</span>
           </Button>
 
-          {/* Clear Current Chat */}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleClearChat}
-            disabled={isSending || messages.length === 0}
-            title="Clear active conversation"
-            className="text-fm-text-muted hover:text-status-error"
-          >
-            <Trash2 size={15} />
-          </Button>
-
-          {/* Toggle Side Panel */}
           <button
             type="button"
-            onClick={() =>
-              setShowSidePanel((prev) => (prev === 'sessions' ? 'none' : 'sessions'))
-            }
-            title="Toggle Sessions History"
-            className={`rounded-xl border p-2 transition-colors ${
-              showSidePanel === 'sessions'
-                ? 'border-brand-emerald/40 bg-brand-emerald/10 text-brand-mint'
-                : 'border-border-default bg-bg-card text-fm-text-muted hover:text-fm-text-primary'
-            }`}
-          >
-            <History size={16} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setShowSidePanel((prev) => (prev === 'documents' ? 'none' : 'documents'))
-            }
+            onClick={() => setIsDocumentPanelOpen((prev) => !prev)}
             title="Toggle Document Hub Panel"
             className={`rounded-xl border p-2 transition-colors ${
-              showSidePanel === 'documents'
+              isDocumentPanelOpen
                 ? 'border-brand-emerald/40 bg-brand-emerald/10 text-brand-mint'
                 : 'border-border-default bg-bg-card text-fm-text-muted hover:text-fm-text-primary'
             }`}
           >
-            {showSidePanel === 'documents' ? (
+            {isDocumentPanelOpen ? (
               <PanelRightClose size={16} />
             ) : (
               <PanelRightOpen size={16} />
@@ -585,74 +544,70 @@ export default function PlaygroundPage() {
       </header>
 
       {/* Main Grid Layout */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left Sessions Drawer (when active) */}
-        {showSidePanel === 'sessions' && (
-          <aside className="flex flex-col overflow-hidden rounded-2xl border border-border-default bg-bg-card lg:col-span-3">
-            <div className="flex items-center justify-between border-b border-border-default px-4 py-3">
-              <div className="flex items-center gap-2">
-                <History size={15} className="text-brand-emerald" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-fm-text-muted">
-                  Conversations
-                </span>
-              </div>
-              <span className="rounded-full bg-bg-elevated px-2 py-0.5 text-[10px] font-mono text-fm-text-muted">
-                {sessions.length}
+      <div className="fm-playground-layout grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
+        <aside className="fm-playground-history flex flex-col overflow-hidden rounded-2xl border border-border-default bg-bg-card lg:col-span-3">
+          <div className="flex items-center justify-between border-b border-border-default px-4 py-3">
+            <div className="flex items-center gap-2">
+              <History size={15} className="text-brand-emerald" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-fm-text-muted">
+                History
               </span>
             </div>
+            <span className="rounded-full bg-bg-elevated px-2 py-0.5 text-[10px] font-mono text-fm-text-muted">
+              {sessions.length}
+            </span>
+          </div>
 
-            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
-              {sessions.map((session) => (
-                <div
-                  key={session.id}
-                  onClick={() => {
-                    setActiveSessionId(session.id);
-                    setError('');
-                    setFailedQuestion(null);
-                  }}
-                  className={`group relative flex cursor-pointer items-start justify-between rounded-xl p-3 transition-colors ${
-                    session.id === activeSessionId
-                      ? 'border border-brand-emerald/30 bg-brand-emerald/10 text-brand-mint'
-                      : 'border border-transparent text-fm-text-secondary hover:bg-bg-elevated hover:text-fm-text-primary'
-                  }`}
-                >
-                  <div className="min-w-0 flex-1 pr-2">
-                    <div className="flex items-center gap-1.5">
-                      <MessageSquare size={13} className="shrink-0 text-brand-emerald" />
-                      <p className="truncate text-xs font-medium">{session.title}</p>
-                    </div>
-                    <div className="mt-1 flex items-center gap-2 text-[10px] text-fm-text-muted">
-                      <span>{session.messages.length} messages</span>
-                      <span>·</span>
-                      <span>{session.updatedAt}</span>
-                    </div>
+          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+            {isLoadingHistory ? (
+              <div className="flex items-center justify-center gap-2 px-3 py-8 text-xs text-fm-text-muted">
+                <Loader2 size={14} className="animate-spin text-brand-emerald" />
+                Loading history…
+              </div>
+            ) : sessions.length === 0 ? (
+              <div className="px-3 py-8 text-center">
+                <MessageSquare size={18} className="mx-auto mb-2 text-fm-text-muted" />
+                <p className="text-xs font-medium text-fm-text-secondary">No conversation history</p>
+                <p className="mt-1 text-[11px] leading-5 text-fm-text-muted">
+                  Your saved sessions will appear here.
+                </p>
+              </div>
+            ) : sessions.map((session) => (
+              <button
+                key={session.id}
+                type="button"
+                onClick={() => void handleOpenSession(session.id)}
+                disabled={isLoadingSession || isSending}
+                className={`flex w-full items-start justify-between rounded-xl p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                  session.id === activeSessionId
+                    ? 'border border-brand-emerald/30 bg-brand-emerald/10 text-brand-mint'
+                    : 'border border-transparent text-fm-text-secondary hover:bg-bg-elevated hover:text-fm-text-primary'
+                }`}
+              >
+                <div className="min-w-0 flex-1 pr-2">
+                  <div className="flex items-center gap-1.5">
+                    <MessageSquare size={13} className="shrink-0 text-brand-emerald" />
+                    <p className="truncate text-xs font-medium">{session.title}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => handleDeleteSession(session.id, e)}
-                    className="opacity-0 transition-opacity hover:text-status-error group-hover:opacity-100"
-                    title="Delete session"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  <div className="mt-1 flex items-center gap-2 text-[10px] text-fm-text-muted">
+                    <span>{session.messageCount} messages</span>
+                    <span>·</span>
+                    <span>{formatTimestamp(session.updatedAt)}</span>
+                  </div>
                 </div>
-              ))}
-            </div>
-          </aside>
-        )}
+              </button>
+            ))}
+          </div>
+        </aside>
 
         {/* Central Chat Panel */}
         <main
-          className={`flex min-h-[540px] min-w-0 flex-col overflow-hidden rounded-2xl border border-border-default bg-bg-card ${
-            showSidePanel === 'none'
-              ? 'lg:col-span-12'
-              : showSidePanel === 'sessions'
-              ? 'lg:col-span-9'
-              : 'lg:col-span-8'
+          className={`fm-playground-chat flex min-h-[540px] min-w-0 flex-col overflow-hidden rounded-2xl border border-border-default bg-bg-card ${
+            isDocumentPanelOpen ? 'lg:col-span-6' : 'lg:col-span-9'
           }`}
         >
           {/* Chat Meta Header */}
-          <div className="flex items-center justify-between gap-3 border-b border-border-default px-4 py-3 sm:px-5">
+          <div className="fm-playground-chat-header flex items-center justify-between gap-3 border-b border-border-default px-4 py-3 sm:px-5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg-elevated text-brand-emerald">
                 <MessageSquareText size={16} />
@@ -662,7 +617,7 @@ export default function PlaygroundPage() {
                   {activeSession?.title || 'Knowledge Assistant'}
                 </p>
                 <p className="truncate text-[11px] text-fm-text-muted">
-                  Grounded with ChromaDB top-k retrieval · {activeKb.externalId || defaultKbId}
+                  Grounded with ChromaDB top-k retrieval · {activeSession?.knowledgeBaseId || activeKb.externalId || defaultKbId}
                 </p>
               </div>
             </div>
@@ -680,9 +635,14 @@ export default function PlaygroundPage() {
             ref={conversationRef}
             aria-label="Conversation"
             aria-live="polite"
-            className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5"
+            className="fm-playground-conversation min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5"
           >
-            {messages.length === 0 ? (
+            {isLoadingSession ? (
+              <div className="flex h-full min-h-72 items-center justify-center gap-2 text-xs text-fm-text-muted">
+                <Loader2 size={16} className="animate-spin text-brand-emerald" />
+                Loading conversation…
+              </div>
+            ) : messages.length === 0 ? (
               <div className="flex h-full min-h-72 flex-col items-center justify-center px-4 py-8 text-center">
                 <motion.span
                   initial={{ opacity: 0, scale: 0.9 }}
@@ -695,29 +655,15 @@ export default function PlaygroundPage() {
                   What would you like to explore?
                 </h2>
                 <p className="mt-1.5 max-w-md text-xs leading-relaxed text-fm-text-muted">
-                  Ask questions grounded in indexed documents. FlowMind extracts relevant passages
-                  using vector search and appends source citations to every answer.
+                  Ask questions grounded in indexed documents. Retrieved source passages appear
+                  with the answer when available.
                 </p>
 
-                {/* Preset Suggestions */}
-                <div className="mt-6 w-full max-w-lg space-y-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-fm-text-muted">
-                    Suggested queries for {activeKb.name}:
+                {sessions.length === 0 && (
+                  <p className="mt-4 max-w-md text-[11px] leading-relaxed text-fm-text-muted">
+                    No saved conversations yet. Ask a question to start your first session.
                   </p>
-                  <div className="space-y-1.5">
-                    {DEFAULT_SUGGESTIONS.map((suggestion, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => void sendQuestion(suggestion)}
-                        className="flex w-full items-center justify-between rounded-xl border border-border-default/80 bg-bg-elevated/40 px-3.5 py-2.5 text-left text-xs text-fm-text-secondary transition-all hover:border-brand-emerald/40 hover:bg-bg-elevated hover:text-brand-mint"
-                      >
-                        <span className="truncate">{suggestion}</span>
-                        <ChevronRight size={13} className="shrink-0 text-fm-text-muted" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                )}
               </div>
             ) : (
               <AnimatePresence initial={false}>
@@ -748,12 +694,16 @@ export default function PlaygroundPage() {
                           {message.role === 'user' ? 'You' : 'FlowMind · Grounded Assistant'}
                         </p>
                         <span className="text-[10px] font-mono text-fm-text-muted">
-                          {message.timestamp}
+                          {formatTimestamp(message.createdAt)}
                         </span>
                       </div>
-                      <p className="whitespace-pre-wrap break-words text-xs leading-relaxed sm:text-sm">
-                        {message.content}
-                      </p>
+                      {message.role === 'assistant' ? (
+                        <AssistantMarkdown content={message.content} />
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words text-xs leading-relaxed sm:text-sm">
+                          {message.content}
+                        </p>
+                      )}
                       {message.role === 'assistant' && message.sources && (
                         <CitationList sources={message.sources} />
                       )}
@@ -806,7 +756,7 @@ export default function PlaygroundPage() {
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() => void sendQuestion(failedQuestion, true)}
+                  onClick={() => void sendQuestion(failedQuestion)}
                   disabled={isSending}
                 >
                   <RotateCcw size={14} />
@@ -819,7 +769,7 @@ export default function PlaygroundPage() {
           {/* Input Box */}
           <form
             onSubmit={(event) => void handleSubmit(event)}
-            className="border-t border-border-default p-3 sm:p-4"
+            className="fm-playground-composer border-t border-border-default p-3 sm:p-4"
           >
             <label htmlFor="playground-question" className="sr-only">
               Ask your knowledge base
@@ -845,7 +795,7 @@ export default function PlaygroundPage() {
                 type="submit"
                 size="sm"
                 aria-label="Send question"
-                disabled={!draft.trim() || isSending}
+                disabled={!draft.trim() || isSending || isLoadingSession}
                 isLoading={isSending}
                 className="mb-0.5 h-10 w-10 shrink-0 !p-0"
               >
@@ -860,8 +810,8 @@ export default function PlaygroundPage() {
         </main>
 
         {/* Right Knowledge Base Document Management Panel */}
-        {showSidePanel === 'documents' && (
-          <aside className="min-h-[380px] lg:col-span-4 lg:min-h-0">
+        {isDocumentPanelOpen && (
+          <aside className="min-h-[380px] lg:col-span-3 lg:min-h-0">
             <KnowledgeBasePanel knowledgeBaseId={activeKb.externalId || defaultKbId} compact />
           </aside>
         )}

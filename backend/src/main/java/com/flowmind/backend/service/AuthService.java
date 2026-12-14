@@ -1,6 +1,7 @@
 package com.flowmind.backend.service;
 
 import com.flowmind.backend.dto.AuthResponse;
+import com.flowmind.backend.dto.ChangePasswordRequest;
 import com.flowmind.backend.dto.LoginRequest;
 import com.flowmind.backend.dto.RegisterRequest;
 import com.flowmind.backend.exception.BadRequestException;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import com.flowmind.backend.dto.UserDtos;
 
 @Service
 public class AuthService {
@@ -64,15 +66,48 @@ public class AuthService {
         return toUserDto(user);
     }
 
+    @Transactional
+    public void changePassword(UUID userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new BadRequestException("Current password is incorrect");
+        }
+        if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
+            throw new BadRequestException("New password must be different from the current password");
+        }
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<UserDtos.UserAdminResponse> listUsers() {
+        return userRepository.findAllByOrderByCreatedAtDesc().stream()
+                .map(UserDtos.UserAdminResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public UserDtos.UserAdminResponse updateUserRole(UUID userId, String role) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+        try {
+            user.setRole(User.Role.valueOf(role.trim().toUpperCase(java.util.Locale.ROOT)));
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Invalid user role: " + role);
+        }
+        return UserDtos.UserAdminResponse.from(userRepository.save(user));
+    }
+
+    @Transactional
+    public void deleteUser(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+        userRepository.delete(user);
+    }
+
     private AuthResponse.UserDto toUserDto(User user) {
-        return new AuthResponse.UserDto(
-                user.getId().toString(),
-                user.getName(),
-                user.getEmail(),
-                user.getRole().name().toLowerCase(),
-                user.getAvatarUrl(),
-                user.getCreatedAt()
-        );
+        return AuthResponse.UserDto.from(user);
     }
 }
 

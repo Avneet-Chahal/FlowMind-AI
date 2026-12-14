@@ -49,8 +49,19 @@ import {
   type AgentModel,
 } from '@/services/agentService';
 import { useAuthStore } from '@/store/authStore';
+import '@/styles/agents.css';
 
 export type AgentProfile = AgentModel;
+
+const AGENT_STATUS_STYLES: Record<AgentProfile['status'], string> = {
+  active: 'border-status-success/30 bg-status-success/15 text-status-success',
+  idle: 'border-border-default bg-bg-elevated text-fm-text-muted',
+  testing: 'border-brand-emerald/30 bg-brand-emerald/15 text-brand-mint',
+};
+
+function formatAgentStatus(status: AgentProfile['status']): string {
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
 
 interface AgentMessage {
   id: string;
@@ -202,7 +213,7 @@ function AgentConfigDialog({
         initial={{ opacity: 0, y: 12, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.98 }}
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border-default bg-bg-card shadow-2xl"
+        className="fm-agent-config-dialog max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border-default bg-bg-card shadow-2xl"
       >
         <form onSubmit={(e) => void handleSubmit(e)}>
           <div className="flex items-start justify-between gap-4 border-b border-border-default px-6 py-5">
@@ -551,7 +562,7 @@ export default function AgentsPage() {
     return (
       <div
         role="status"
-        className="flex min-h-[50vh] items-center justify-center text-sm text-fm-text-muted"
+        className="fm-agents-page flex min-h-[50vh] items-center justify-center text-sm text-fm-text-muted"
       >
         <Loader2 size={24} className="animate-spin text-brand-emerald mr-2" />
         Loading your agent workspace…
@@ -808,11 +819,11 @@ function AgentWorkspace({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="fm-agents-page mx-auto w-full max-w-[1600px] space-y-6 p-4 sm:p-6 xl:p-8">
       {/* Page Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="fm-agents-header flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-emerald/30 bg-brand-emerald/15 text-brand-mint">
+          <span className="fm-agents-header-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-emerald/30 bg-brand-emerald/15 text-brand-mint">
             <Bot size={22} />
           </span>
           <div>
@@ -828,9 +839,9 @@ function AgentWorkspace({ userId }: { userId: string }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="fm-agents-header-actions flex items-center gap-2.5">
           {/* View Mode Toggle */}
-          <div className="flex items-center p-1 rounded-xl bg-bg-card border border-border-default text-xs font-semibold">
+          <div className="fm-agents-view-toggle flex items-center p-1 rounded-xl bg-bg-card border border-border-default text-xs font-semibold">
             <button
               type="button"
               onClick={() => setViewMode('chat')}
@@ -873,13 +884,13 @@ function AgentWorkspace({ userId }: { userId: string }) {
 
       {/* Loading, Error and Empty States */}
       {isLoading ? (
-        <div className="flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-border-default bg-bg-card p-12 text-center">
+        <div className="fm-agents-state flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-border-default bg-bg-card p-12 text-center">
           <Loader2 size={32} className="animate-spin text-brand-emerald mb-3" />
           <h3 className="text-base font-semibold text-fm-text-primary">Loading AI agents…</h3>
           <p className="mt-1 text-xs text-fm-text-muted">Fetching configured agents from backend service</p>
         </div>
       ) : loadError ? (
-        <div className="flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-status-error/30 bg-bg-card p-12 text-center">
+        <div className="fm-agents-state fm-agents-state-error flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-status-error/30 bg-bg-card p-12 text-center">
           <AlertCircle size={32} className="text-status-error mb-3" />
           <h3 className="text-base font-semibold text-fm-text-primary">Failed to load agents</h3>
           <p className="mt-1 text-xs text-status-error max-w-md">{loadError}</p>
@@ -895,7 +906,7 @@ function AgentWorkspace({ userId }: { userId: string }) {
           </Button>
         </div>
       ) : agents.length === 0 ? (
-        <div className="flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-dashed border-border-default bg-bg-card/50 p-12 text-center">
+        <div className="fm-agents-state fm-agents-state-empty flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-dashed border-border-default bg-bg-card/50 p-12 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border-default bg-bg-elevated text-brand-mint mb-3">
             <Bot size={28} />
           </div>
@@ -920,9 +931,9 @@ function AgentWorkspace({ userId }: { userId: string }) {
         <>
           {/* VIEW MODE 1: Interactive Chat / Test Panel */}
           {viewMode === 'chat' && (
-            <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]">
+            <div className="fm-agents-chat-layout grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]">
               {/* Left Agent Picker Sidebar */}
-              <aside className="rounded-2xl border border-border-default bg-bg-card p-4 space-y-3">
+              <aside className="fm-agents-picker rounded-2xl border border-border-default bg-bg-card p-4 space-y-3">
                 <div className="flex items-center justify-between pb-2 border-b border-border-default">
                   <span className="text-xs font-bold text-fm-text-primary">Configured Agents</span>
                   <span className="text-[10px] font-mono text-brand-mint bg-brand-emerald/10 px-2 py-0.5 rounded border border-brand-emerald/20">
@@ -983,7 +994,7 @@ function AgentWorkspace({ userId }: { userId: string }) {
               </aside>
 
               {/* Right Interactive Chat Playground */}
-              <main className="flex min-h-[580px] min-w-0 flex-col overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-sm xl:min-h-[660px]">
+              <main className="fm-agents-chat-panel flex min-h-[580px] min-w-0 flex-col overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-sm xl:min-h-[660px]">
                 {/* Chat Header */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default px-5 py-3.5 bg-bg-card">
                   <div className="flex items-center gap-3">
@@ -995,10 +1006,12 @@ function AgentWorkspace({ userId }: { userId: string }) {
                         <h2 className="text-sm font-bold text-fm-text-primary">
                           {selectedAgent?.name}
                         </h2>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-status-success/30 bg-status-success/15 px-2 py-0.5 text-[9px] font-mono font-semibold text-status-success">
-                          <span className="h-1.5 w-1.5 rounded-full bg-status-success" />
-                          Active
-                        </span>
+                        {selectedAgent && (
+                          <span className={`fm-agent-status inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-mono font-semibold ${AGENT_STATUS_STYLES[selectedAgent.status]}`}>
+                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                            {formatAgentStatus(selectedAgent.status)}
+                          </span>
+                        )}
                         <span className="text-[10px] font-mono text-brand-mint px-2 py-0.5 rounded bg-bg-elevated border border-border-default">
                           {selectedAgent?.model}
                         </span>
@@ -1189,9 +1202,9 @@ function AgentWorkspace({ userId }: { userId: string }) {
 
           {/* VIEW MODE 2: Full Agents Directory Grid */}
           {viewMode === 'grid' && (
-            <div className="space-y-4">
+            <div className="fm-agents-directory space-y-4">
               {/* Search & Filters */}
-              <section className="rounded-2xl border border-border-default bg-bg-card p-4">
+              <section className="fm-agents-filters rounded-2xl border border-border-default bg-bg-card p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="relative lg:col-span-2">
                     <Search
@@ -1237,13 +1250,20 @@ function AgentWorkspace({ userId }: { userId: string }) {
               </section>
 
               {/* Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredAgents.length === 0 ? (
+                <div className="fm-agents-no-results flex min-h-64 flex-col items-center justify-center rounded-2xl border border-border-default bg-bg-card px-6 py-10 text-center">
+                  <Search size={24} className="mb-3 text-brand-mint" />
+                  <h3 className="text-sm font-semibold text-fm-text-primary">No agents match these filters</h3>
+                  <p className="mt-1 max-w-sm text-xs text-fm-text-muted">Try another search or adjust the type and model filters.</p>
+                </div>
+              ) : (
+              <div className="fm-agents-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filteredAgents.map((agent) => {
                   const isSelected = selectedAgent?.id === agent.id;
                   return (
                     <div
                       key={agent.id}
-                      className={`rounded-2xl border p-5 transition-all flex flex-col justify-between space-y-4 relative group ${
+                      className={`fm-agent-card rounded-2xl border p-5 transition-all flex flex-col justify-between space-y-4 relative group ${
                         isSelected
                           ? 'border-brand-emerald bg-brand-emerald/[0.04] shadow-md'
                           : 'border-border-default bg-bg-card hover:border-border-hover'
@@ -1273,9 +1293,9 @@ function AgentWorkspace({ userId }: { userId: string }) {
                             </div>
                           </div>
 
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-status-success/15 border border-status-success/30 text-status-success">
-                            <span className="h-1.5 w-1.5 rounded-full bg-status-success" />
-                            Active
+                          <span className={`fm-agent-status inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${AGENT_STATUS_STYLES[agent.status]}`}>
+                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                            {formatAgentStatus(agent.status)}
                           </span>
                         </div>
 
@@ -1345,6 +1365,7 @@ function AgentWorkspace({ userId }: { userId: string }) {
                   );
                 })}
               </div>
+              )}
             </div>
           )}
         </>

@@ -1,0 +1,340 @@
+.fm-agents-page {
+  --color-bg-primary: #080c18;
+  --color-bg-secondary: #0b1224;
+  --color-bg-card: #0e1527;
+  --color-bg-elevated: #141d33;
+  --color-bg-hover: #1a2540;
+  --color-bg-input: #10182b;
+  --color-fm-text-primary: #f3f5ff;
+  --color-fm-text-secondary: #aab6d0;
+  --color-fm-text-muted: #8290ad;
+  --color-brand-orange: #a78bfa;
+  --color-brand-orange-hover: #c4b5fd;
+  --color-brand-orange-light: rgba(167, 139, 250, 0.12);
+  --color-brand-emerald: #8b5cf6;
+  --color-brand-emerald-hover: #a78bfa;
+  --color-brand-forest: #2563eb;
+  --color-brand-forest-hover: #3b82f6;
+  --color-brand-mint: #22d3ee;
+  --color-brand-mint-hover: #67e8f9;
+  --color-brand-cobalt: #3b82f6;
+  --color-brand-cobalt-hover: #60a5fa;
+  --color-border-default: rgba(148, 163, 184, 0.16);
+  --color-border-hover: rgba(167, 139, 250, 0.42);
+  --color-border-active: #8b5cf6;
+  --color-status-success: #34d399;
+  --color-status-warning: #fbbf24;
+  --color-status-error: #fb7185;
+  --color-status-info: #60a5fa;
+  position: relative;
+  color: var(--color-fm-text-primary);
+}
+
+.fm-app-shell:has(.fm-agents-page) {
+  background: #080c18;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-main {
+  background:
+    radial-gradient(ellipse at 86% 0%, rgba(37, 99, 235, 0.1), transparent 34rem),
+    radial-gradient(ellipse at 18% 0%, rgba(124, 58, 237, 0.08), transparent 32rem),
+    #080c18;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar {
+  color: #aab6d0;
+  background: rgba(11, 16, 32, 0.96) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-brand,
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-bottom {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-brand > div:first-child {
+  background: linear-gradient(135deg, #7c3aed, #2563eb) !important;
+  box-shadow: 0 5px 20px rgba(109, 40, 217, 0.34) !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-brand-text span {
+  color: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-nav-row,
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-bottom-row {
+  color: #aab6d0 !important;
+  border-radius: 11px !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-nav-row:hover,
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-bottom-row:hover {
+  color: #fff !important;
+  background: rgba(148, 163, 184, 0.09) !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-nav-row.fm-active,
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-bottom-row.fm-active {
+  color: #fff !important;
+  background: linear-gradient(110deg, rgba(124, 58, 237, 0.28), rgba(37, 99, 235, 0.16)) !important;
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.2);
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-nav-row.fm-active svg,
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-bottom-row.fm-active svg {
+  color: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-nav-row.fm-active > span:first-child {
+  background: #a78bfa !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-collapse {
+  color: #aab6d0 !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-sidebar .sidebar-collapse:hover {
+  color: #fff !important;
+  background: rgba(148, 163, 184, 0.09) !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-topbar {
+  --color-bg-card: #0e1527;
+  --color-bg-elevated: #141d33;
+  --color-bg-hover: #1a2540;
+  --color-bg-input: #10182b;
+  --color-fm-text-primary: #f3f5ff;
+  --color-fm-text-secondary: #aab6d0;
+  --color-fm-text-muted: #8290ad;
+  --color-brand-orange: #a78bfa;
+  --color-brand-orange-light: rgba(167, 139, 250, 0.12);
+  --color-border-default: rgba(148, 163, 184, 0.16);
+  color: #aab6d0;
+  background: rgba(8, 12, 24, 0.82) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+  backdrop-filter: blur(18px);
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-topbar button:hover {
+  background: rgba(148, 163, 184, 0.1) !important;
+}
+
+.fm-app-shell:has(.fm-agents-page) .fm-topbar .bg-border-default {
+  background: rgba(148, 163, 184, 0.2) !important;
+}
+
+.fm-agents-page .fm-agents-header {
+  min-height: 168px;
+  align-items: center;
+  padding: clamp(1.35rem, 3vw, 2rem);
+  border: 1px solid rgba(167, 139, 250, 0.2);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 86% 0%, rgba(34, 211, 238, 0.12), transparent 25rem),
+    radial-gradient(ellipse at 94% 80%, rgba(37, 99, 235, 0.18), transparent 27rem),
+    linear-gradient(115deg, rgba(76, 29, 149, 0.24), rgba(15, 23, 42, 0.9) 60%, rgba(17, 24, 48, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 16px 42px rgba(1, 5, 18, 0.18);
+}
+
+.fm-agents-page .fm-agents-header h1 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.04em;
+}
+
+.fm-agents-page .fm-agents-header-icon {
+  box-shadow: 0 0 26px rgba(139, 92, 246, 0.18);
+}
+
+.fm-agents-page .fm-agents-header-actions {
+  flex-wrap: wrap;
+}
+
+.fm-agents-page .fm-agents-view-toggle {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: rgba(12, 18, 34, 0.78);
+}
+
+.fm-agents-page .fm-agents-view-toggle button:not(.bg-brand-emerald):hover {
+  background: rgba(148, 163, 184, 0.1);
+}
+
+.fm-agents-page .fm-agents-state,
+.fm-agents-page .fm-agents-no-results {
+  border-color: rgba(148, 163, 184, 0.15);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(17, 25, 45, 0.96), rgba(12, 18, 34, 0.98));
+  box-shadow: 0 10px 30px rgba(1, 5, 18, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.fm-agents-page .fm-agents-state-error {
+  border-color: rgba(251, 113, 133, 0.24);
+}
+
+.fm-agents-page .fm-agents-state-empty {
+  border-style: solid;
+}
+
+.fm-agents-page .fm-agents-chat-layout {
+  gap: 1rem;
+}
+
+.fm-agents-page .fm-agents-picker,
+.fm-agents-page .fm-agents-chat-panel,
+.fm-agents-page .fm-agents-filters,
+.fm-agents-page .fm-agent-card {
+  border-color: rgba(148, 163, 184, 0.15);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(17, 25, 45, 0.96), rgba(12, 18, 34, 0.98));
+  box-shadow: 0 10px 30px rgba(1, 5, 18, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.fm-agents-page .fm-agents-picker {
+  align-self: start;
+}
+
+.fm-agents-page .fm-agents-picker button:hover {
+  border-color: rgba(167, 139, 250, 0.28);
+}
+
+.fm-agents-page .fm-agents-chat-panel {
+  min-height: 580px;
+}
+
+.fm-agents-page .fm-agents-chat-panel > div:first-child,
+.fm-agents-page .fm-agents-chat-panel > form {
+  background: rgba(14, 21, 39, 0.94);
+}
+
+.fm-agents-page .fm-agents-chat-panel [aria-label="Agent Conversation"] {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(124, 58, 237, 0.07), transparent 28rem),
+    rgba(8, 12, 24, 0.34);
+}
+
+.fm-agents-page .fm-agents-filters,
+.fm-agents-page .fm-agents-grid {
+  gap: 1rem;
+}
+
+.fm-agents-page .fm-agent-card {
+  min-height: 260px;
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.fm-agents-page .fm-agent-card:hover {
+  border-color: rgba(167, 139, 250, 0.38);
+  box-shadow: 0 16px 38px rgba(1, 5, 18, 0.24), 0 0 24px rgba(109, 40, 217, 0.08);
+  transform: translateY(-2px);
+}
+
+.fm-agents-page .fm-agent-card.border-brand-emerald {
+  border-color: rgba(167, 139, 250, 0.5);
+  background: linear-gradient(145deg, rgba(76, 29, 149, 0.16), rgba(12, 18, 34, 0.98));
+}
+
+.fm-agents-page .fm-agent-card > div > div.border-t,
+.fm-agents-page .fm-agents-chat-panel .border-b {
+  border-color: rgba(148, 163, 184, 0.13);
+}
+
+.fm-agents-page .fm-agent-config-dialog {
+  border-color: rgba(167, 139, 250, 0.24);
+  background: linear-gradient(145deg, #11192d, #0c1222);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.48), 0 0 40px rgba(91, 33, 182, 0.12);
+}
+
+.fm-agents-page input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.fm-agents-page textarea,
+.fm-agents-page select {
+  border-color: rgba(148, 163, 184, 0.2);
+  background-color: #10182b;
+  color: #f3f5ff;
+}
+
+.fm-agents-page input::placeholder,
+.fm-agents-page textarea::placeholder {
+  color: #8290ad;
+}
+
+.fm-agents-page input:focus,
+.fm-agents-page textarea:focus,
+.fm-agents-page select:focus {
+  border-color: #8b5cf6 !important;
+  outline-color: rgba(139, 92, 246, 0.28);
+}
+
+.fm-agents-page input[type="range"] {
+  accent-color: #8b5cf6;
+}
+
+.fm-agents-page option {
+  color: #f3f5ff;
+  background: #10182b;
+}
+
+.fm-agents-page button.bg-white {
+  border-color: rgba(148, 163, 184, 0.2) !important;
+  background: #141d33 !important;
+  color: #e4e9f8 !important;
+}
+
+.fm-agents-page button.bg-white:hover {
+  border-color: rgba(167, 139, 250, 0.38) !important;
+  background: #1a2540 !important;
+}
+
+.fm-agents-page button.bg-transparent {
+  color: #aab6d0 !important;
+}
+
+.fm-agents-page button.bg-transparent:hover {
+  color: #f3f5ff !important;
+  background: rgba(148, 163, 184, 0.1) !important;
+}
+
+.fm-agents-page button:focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.72);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1023px) {
+  .fm-agents-page .fm-agents-picker {
+    align-self: stretch;
+  }
+
+  .fm-agents-page .fm-agents-picker > div:last-child {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    max-height: 320px;
+  }
+}
+
+@media (max-width: 767px) {
+  .fm-agents-page .fm-agents-header {
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .fm-agents-page .fm-agents-header-actions {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .fm-agents-page .fm-agents-header-actions > button {
+    justify-content: center;
+  }
+
+  .fm-agents-page .fm-agents-view-toggle {
+    justify-content: center;
+  }
+
+  .fm-agents-page .fm-agents-view-toggle button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .fm-agents-page .fm-agent-card {
+    min-height: 0;
+  }
+}
