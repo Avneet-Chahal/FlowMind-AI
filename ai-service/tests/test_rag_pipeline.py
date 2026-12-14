@@ -127,6 +127,14 @@ class RagPipelineTests(unittest.TestCase):
                 self.assertEqual(retrieved[0].document.metadata["document_id"], document_id)
                 self.assertEqual(source_references(retrieved)[0].document_name, "energy.txt")
 
+                other_knowledge_base_results = retrieve_chunks(
+                    user_id="user-a",
+                    knowledge_base_id="another-project",
+                    query="How do solar panels use sunlight?",
+                    top_k=5,
+                )
+                self.assertEqual(other_knowledge_base_results, [])
+
                 summaries = list_document_summaries(
                     user_id="user-a",
                     knowledge_base_id="project",

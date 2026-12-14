@@ -113,7 +113,10 @@ class RagRouteTests(unittest.TestCase):
             score=0.87,
         )
         with (
-            patch("app.api.routes.rag.retrieve_chunks", return_value=[chunk]),
+            patch(
+                "app.api.routes.rag.retrieve_chunks",
+                return_value=[chunk],
+            ) as retrieve,
             patch(
                 "app.api.routes.rag.answer_with_context",
                 return_value="Solar panels convert sunlight into electricity [1].",
@@ -135,6 +138,12 @@ class RagRouteTests(unittest.TestCase):
         self.assertEqual(response.json()["sources"][0]["page"], 4)
         self.assertEqual(response.json()["sources"][0]["chunk_index"], 2)
         answer.assert_called_once()
+        retrieve.assert_called_once_with(
+            user_id="test-user",
+            knowledge_base_id="workspace",
+            query="How do solar panels work?",
+            top_k=5,
+        )
 
     def test_query_abstains_without_context(self) -> None:
         with (

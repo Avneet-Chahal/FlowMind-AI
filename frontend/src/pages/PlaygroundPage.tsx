@@ -369,7 +369,7 @@ export default function PlaygroundPage() {
       if (!targetSession) targetSession = await createNewSession();
       const session = targetSession;
       stage = 'query';
-      const targetCollection = session.knowledgeBaseId || activeKb.externalId || defaultKbId;
+      const targetCollection = activeKb.externalId || defaultKbId;
       const result = await queryKnowledgeBase({
         query: question,
         knowledge_base_id: targetCollection,
@@ -617,7 +617,7 @@ export default function PlaygroundPage() {
                   {activeSession?.title || 'Knowledge Assistant'}
                 </p>
                 <p className="truncate text-[11px] text-fm-text-muted">
-                  Grounded with ChromaDB top-k retrieval · {activeSession?.knowledgeBaseId || activeKb.externalId || defaultKbId}
+                  Grounded with ChromaDB top-k retrieval · {activeKb.externalId || defaultKbId}
                 </p>
               </div>
             </div>
