@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, type DragEvent, type ChangeEvent } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef, type DragEvent, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Database,
@@ -63,6 +63,7 @@ export default function KnowledgePage() {
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBaseModel[]>([]);
   const [selectedBaseId, setSelectedBaseId] = useState<string>('');
   const [documents, setDocuments] = useState<KnowledgeDocumentModel[]>([]);
+  const documentRequestId = useRef(0);
 
   // Loading & Error States
   const [isLoadingBases, setIsLoadingBases] = useState(true);
@@ -131,14 +132,17 @@ export default function KnowledgePage() {
   // 2. Load Documents for the Selected Knowledge Base
   const loadDocuments = useCallback(async (baseId: string) => {
     if (!baseId) return;
+    const requestId = ++documentRequestId.current;
     setIsLoadingDocs(true);
     try {
       const docs = await fetchBaseDocuments(baseId);
-      setDocuments(docs);
+      if (requestId === documentRequestId.current) setDocuments(docs);
     } catch (err) {
-      toast.error(getKnowledgeErrorMessage(err, 'Could not load documents for this knowledge base.'));
+      if (requestId === documentRequestId.current) {
+        toast.error(getKnowledgeErrorMessage(err, 'Could not load documents for this knowledge base.'));
+      }
     } finally {
-      setIsLoadingDocs(false);
+      if (requestId === documentRequestId.current) setIsLoadingDocs(false);
     }
   }, []);
 
@@ -146,7 +150,9 @@ export default function KnowledgePage() {
     if (activeBase?.id) {
       void loadDocuments(activeBase.id);
     } else {
+      documentRequestId.current += 1;
       setDocuments([]);
+      setIsLoadingDocs(false);
     }
   }, [activeBase?.id, loadDocuments]);
 

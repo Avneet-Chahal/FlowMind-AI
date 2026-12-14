@@ -15,6 +15,7 @@ import com.flowmind.backend.repository.WorkflowRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -245,6 +246,152 @@ class DashboardServiceTest {
     }
 
     @Test
+    void executionAnalyticsReturnsThirtyDaysOfPersistedSuccessAndFailureCounts() {
+        UUID userId = UUID.randomUUID();
+        Workflow workflow = Workflow.builder()
+                .id(UUID.randomUUID())
+                .name("Daily report")
+                .build();
+        LocalDateTime today = LocalDate.now().atStartOfDay();
+        List<WorkflowExecution> executions = List.of(
+                analyticsExecution(
+                        userId,
+                        workflow,
+                        WorkflowExecution.Status.COMPLETED,
+                        "manual",
+                        today.minusDays(2).plusHours(8),
+                        today.minusDays(2).plusHours(8).plusSeconds(3)
+                ),
+                analyticsExecution(
+                        userId,
+                        workflow,
+                        WorkflowExecution.Status.FAILED,
+                        "manual",
+                        today.minusDays(1).plusHours(9),
+                        today.minusDays(1).plusHours(9).plusSeconds(2)
+                ),
+                analyticsExecution(
+                        userId,
+                        workflow,
+                        WorkflowExecution.Status.CANCELLED,
+                        "manual",
+                        today.plusHours(10),
+                        today.plusHours(10).plusSeconds(1)
+                )
+        );
+        WorkflowExecutionRepository executionRepository = mock(WorkflowExecutionRepository.class);
+        when(executionRepository
+                .findByUserIdAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtAsc(
+                eq(userId),
+                any(LocalDateTime.class),
+                any(LocalDateTime.class)
+        )).thenReturn(executions);
+        DashboardService service = new DashboardService(
+                mock(WorkflowRepository.class),
+                executionRepository,
+                mock(AiAgentRepository.class),
+                mock(KnowledgeDocumentRepository.class),
+                new ObjectMapper()
+        );
+
+        List<DashboardDtos.ExecutionDataPointDto> result =
+                service.getExecutionAnalytics(userId, "30d");
+
+        assertEquals(30, result.size());
+        assertEquals(1, result.get(27).successful());
+        assertEquals(0, result.get(27).failed());
+        assertEquals(1, result.get(28).failed());
+        assertEquals(0, result.get(28).successful());
+        assertEquals(0, result.get(29).total());
+        var from = forClass(LocalDateTime.class);
+        var before = forClass(LocalDateTime.class);
+        verify(executionRepository)
+                .findByUserIdAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtAsc(
+                        eq(userId),
+                        from.capture(),
+                        before.capture()
+                );
+        assertEquals(today.minusDays(29), from.getValue());
+        assertEquals(today.plusDays(1), before.getValue());
+    }
+
+    @Test
+    void executionAnalyticsUsesSelectedSevenDayRangeAndAggregatesBothOutcomes() {
+        UUID userId = UUID.randomUUID();
+        Workflow workflow = Workflow.builder()
+                .id(UUID.randomUUID())
+                .name("Daily report")
+                .build();
+        LocalDate today = LocalDate.now();
+        LocalDateTime todayNoon = today.atTime(12, 0);
+        List<WorkflowExecution> executions = List.of(
+                analyticsExecution(
+                        userId,
+                        workflow,
+                        WorkflowExecution.Status.FAILED,
+                        "manual",
+                        today.minusDays(6).atTime(8, 0),
+                        today.minusDays(6).atTime(8, 0).plusSeconds(3)
+                ),
+                analyticsExecution(
+                        userId,
+                        workflow,
+                        WorkflowExecution.Status.COMPLETED,
+                        "manual",
+                        todayNoon,
+                        todayNoon.plusSeconds(3)
+                ),
+                analyticsExecution(
+                        userId,
+                        workflow,
+                        WorkflowExecution.Status.FAILED,
+                        "manual",
+                        today.minusDays(7).atTime(9, 0),
+                        today.minusDays(7).atTime(9, 0).plusSeconds(3)
+                )
+        );
+        WorkflowExecutionRepository executionRepository = mock(WorkflowExecutionRepository.class);
+        when(executionRepository
+                .findByUserIdAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtAsc(
+                        eq(userId),
+                        any(LocalDateTime.class),
+                        any(LocalDateTime.class)
+                )).thenReturn(executions);
+        DashboardService service = new DashboardService(
+                mock(WorkflowRepository.class),
+                executionRepository,
+                mock(AiAgentRepository.class),
+                mock(KnowledgeDocumentRepository.class),
+                new ObjectMapper()
+        );
+
+        List<DashboardDtos.ExecutionDataPointDto> result =
+                service.getExecutionAnalytics(userId, "7d");
+
+        assertEquals(7, result.size());
+        assertEquals(today.minusDays(6).toString(), result.get(0).date());
+        assertEquals(1, result.get(0).failed());
+        assertEquals(today.toString(), result.get(6).date());
+        assertEquals(1, result.get(6).successful());
+        assertEquals(0, result.get(6).failed());
+
+        var from = forClass(LocalDateTime.class);
+        var before = forClass(LocalDateTime.class);
+        verify(executionRepository)
+                .findByUserIdAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtAsc(
+                        eq(userId),
+                        from.capture(),
+                        before.capture()
+                );
+        assertEquals(today.minusDays(6).atStartOfDay(), from.getValue());
+        assertEquals(today.plusDays(1).atStartOfDay(), before.getValue());
+        assertThrows(
+                com.flowmind.backend.exception.BadRequestException.class,
+                () -> service.getExecutionAnalytics(userId, "24h")
+        );
+    }
+
+    @Test
     void buildsRealOverviewAndRecentActivity() {
         UUID userId = UUID.randomUUID();
         UUID workflowId = UUID.randomUUID();
@@ -272,8 +419,6 @@ class DashboardServiceTest {
                 .thenReturn(1L);
         when(executionRepository.findByUserIdOrderByStartedAtDesc(userId))
                 .thenReturn(List.of(execution));
-        when(executionRepository.findByUserIdAndStartedAtGreaterThanEqualOrderByStartedAtAsc(
-                eq(userId), any(LocalDateTime.class))).thenReturn(List.of(execution));
 
         DashboardService service = new DashboardService(
                 workflowRepository,

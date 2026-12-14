@@ -1,12 +1,15 @@
 import { motion } from 'framer-motion';
-import { AlertCircle, BarChart3, Inbox } from 'lucide-react';
+import { AlertCircle, BarChart3, Inbox, RotateCw } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import type { ExecutionDataPoint } from '@/types/dashboard';
+import type { ExecutionAnalyticsRange, ExecutionDataPoint } from '@/types/dashboard';
 
 interface ExecutionChartProps {
   data: ExecutionDataPoint[];
   isLoading: boolean;
   error?: string | null;
+  range: ExecutionAnalyticsRange;
+  onRangeChange: (range: ExecutionAnalyticsRange) => void;
+  onRetry: () => void;
 }
 
 function formatExecutionDate(value: string, detailed = false): string {
@@ -35,15 +38,44 @@ function CustomTooltip({ active, payload, label }: { active?: boolean; payload?:
   );
 }
 
-export default function ExecutionChart({ data, isLoading, error }: ExecutionChartProps) {
+export default function ExecutionChart({
+  data,
+  isLoading,
+  error,
+  range,
+  onRangeChange,
+  onRetry,
+}: ExecutionChartProps) {
   const hasExecutionData = data.some((point) => point.successful > 0 || point.failed > 0);
+  const rangeLabel = range === '7d' ? '7 days' : range === '90d' ? '90 days' : '30 days';
+  const rangeControls = (
+    <div className="fm-dash-range-control" role="group" aria-label="Execution chart date range">
+      {(['7d', '30d', '90d'] as const).map((option) => (
+        <button
+          type="button"
+          key={option}
+          aria-pressed={range === option}
+          onClick={() => onRangeChange(option)}
+          className={range === option ? 'is-selected' : ''}
+        >
+          {option.replace('d', ' days')}
+        </button>
+      ))}
+    </div>
+  );
 
   if (isLoading) {
     return (
       <section className="fm-dash-panel fm-dash-execution-chart rounded-2xl bg-bg-card border border-border-default p-5" aria-labelledby="workflow-executions-title">
-        <div className="flex items-center gap-2 mb-5">
-          <BarChart3 size={18} className="text-brand-emerald" aria-hidden="true" />
-          <h2 id="workflow-executions-title" className="text-base font-semibold text-fm-text-primary">Workflow Executions</h2>
+        <div className="fm-dash-execution-chart-heading">
+          <div className="flex items-center gap-2">
+            <BarChart3 size={18} className="text-brand-emerald" aria-hidden="true" />
+            <div>
+              <h2 id="workflow-executions-title" className="text-base font-semibold text-fm-text-primary">Workflow Executions</h2>
+              <p className="mt-0.5 text-xs text-fm-text-muted">Daily totals · last {rangeLabel}</p>
+            </div>
+          </div>
+          {rangeControls}
         </div>
         <div className="fm-dash-execution-chart-plot bg-bg-elevated rounded-xl animate-pulse" role="status" aria-label="Loading workflow execution data" />
       </section>
@@ -63,15 +95,18 @@ export default function ExecutionChart({ data, isLoading, error }: ExecutionChar
           <BarChart3 size={18} className="text-brand-emerald" aria-hidden="true" />
           <div>
             <h2 id="workflow-executions-title" className="text-base font-semibold text-fm-text-primary">Workflow Executions</h2>
-            <p className="mt-0.5 text-xs text-fm-text-muted">Daily totals · last 30 days</p>
+            <p className="mt-0.5 text-xs text-fm-text-muted">Daily totals · last {rangeLabel}</p>
           </div>
         </div>
-        {hasExecutionData && (
-          <div className="fm-dash-execution-legend" aria-label="Chart legend">
-            <span><i className="fm-dash-legend-success" />Successful</span>
-            <span><i className="fm-dash-legend-failed" />Failed</span>
+        <div className="fm-dash-execution-chart-actions">
+          {rangeControls}
+          {hasExecutionData && (
+            <div className="fm-dash-execution-legend" aria-label="Chart legend">
+              <span><i className="fm-dash-legend-success" />Successful</span>
+              <span><i className="fm-dash-legend-failed" />Failed</span>
+            </div>
+          )}
           </div>
-        )}
       </div>
 
       {error && data.length === 0 ? (
@@ -80,6 +115,9 @@ export default function ExecutionChart({ data, isLoading, error }: ExecutionChar
             <AlertCircle size={21} />
           </div>
           <p>{error}</p>
+          <button type="button" className="fm-dash-chart-retry" onClick={onRetry}>
+            <RotateCw size={13} /> Retry
+          </button>
         </div>
       ) : (
         <>
@@ -93,11 +131,11 @@ export default function ExecutionChart({ data, isLoading, error }: ExecutionChar
               <div className="w-12 h-12 rounded-2xl bg-bg-elevated flex items-center justify-center mb-3">
                 <Inbox size={20} className="text-fm-text-muted" />
               </div>
-              <p className="text-sm font-medium text-fm-text-primary">No successful or failed executions in the last 30 days</p>
+              <p className="text-sm font-medium text-fm-text-primary">No successful or failed executions in the last {rangeLabel}</p>
               <p className="text-xs text-fm-text-muted">Run a workflow to see its results here.</p>
             </div>
           ) : (
-            <div className="fm-dash-execution-chart-plot" role="group" aria-label="Successful and failed workflow executions over the last 30 days">
+            <div className="fm-dash-execution-chart-plot" role="group" aria-label={`Successful and failed workflow executions over the last ${rangeLabel}`}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart accessibilityLayer data={data} margin={{ top: 8, right: 12, bottom: 18, left: 8 }}>
                   <defs>

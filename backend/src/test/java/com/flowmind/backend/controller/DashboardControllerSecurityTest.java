@@ -60,7 +60,7 @@ class DashboardControllerSecurityTest {
                 .role(User.Role.MEMBER)
                 .build();
         when(dashboardService.getOverview(userId))
-                .thenReturn(new DashboardDtos.OverviewDto(0, 0, 0, 4));
+                .thenReturn(new DashboardDtos.OverviewDto(0, 0, 0, 2));
 
         mockMvc.perform(get("/dashboard/overview")
                         .with(authentication(new UsernamePasswordAuthenticationToken(
@@ -69,7 +69,7 @@ class DashboardControllerSecurityTest {
                                 List.of(new SimpleGrantedAuthority("ROLE_MEMBER"))
                         ))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.totalDocuments").value(4));
+                .andExpect(jsonPath("$.data.totalDocuments").value(2));
 
         verify(dashboardService).getOverview(userId);
     }
@@ -105,6 +105,35 @@ class DashboardControllerSecurityTest {
                 .andExpect(status().isOk());
 
         verify(dashboardService).getAnalyticsSummary(userId, "30d");
+    }
+
+    @Test
+    void executionAnalyticsUsesAuthenticatedUserAndRequestedRange() throws Exception {
+        UUID userId = UUID.randomUUID();
+        User user = User.builder()
+                .id(userId)
+                .role(User.Role.MEMBER)
+                .build();
+        when(dashboardService.getExecutionAnalytics(userId, "7d"))
+                .thenReturn(List.of(new DashboardDtos.ExecutionDataPointDto(
+                        "2026-12-15",
+                        2,
+                        1,
+                        3
+                )));
+
+        mockMvc.perform(get("/dashboard/analytics")
+                        .param("range", "7d")
+                        .with(authentication(new UsernamePasswordAuthenticationToken(
+                                user,
+                                null,
+                                List.of(new SimpleGrantedAuthority("ROLE_MEMBER"))
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].successful").value(2))
+                .andExpect(jsonPath("$.data[0].failed").value(1));
+
+        verify(dashboardService).getExecutionAnalytics(userId, "7d");
     }
 
     @Test

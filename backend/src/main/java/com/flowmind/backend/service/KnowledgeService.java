@@ -21,7 +21,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -107,11 +106,9 @@ public class KnowledgeService {
                 response.body(),
                 new TypeReference<List<JsonNode>>() {}
         );
-        LinkedHashSet<String> seen = new LinkedHashSet<>();
         for (JsonNode summary : summaries) {
             String externalId = summary.path("document_id").asText();
             if (externalId.isBlank()) continue;
-            seen.add(externalId);
             KnowledgeDocument document =
                     knowledgeDocumentRepository
                             .findByExternalIdAndKnowledgeBaseId(externalId, base.getId())
@@ -119,6 +116,7 @@ public class KnowledgeService {
                                     .knowledgeBase(base)
                                     .externalId(externalId)
                                     .build());
+            if (document.getStatus() == KnowledgeDocument.Status.DELETED) continue;
             document.setFilename(summary.path("filename").asText("document"));
             document.setChunks(summary.path("chunks").asInt(0));
             document.setStatus(KnowledgeDocument.Status.INDEXED);
@@ -126,7 +124,7 @@ public class KnowledgeService {
         }
         return knowledgeDocumentRepository
                 .findByKnowledgeBaseIdOrderByUpdatedAtDesc(base.getId()).stream()
-                .filter(document -> seen.contains(document.getExternalId()))
+                .filter(document -> document.getStatus() != KnowledgeDocument.Status.DELETED)
                 .map(KnowledgeDtos.DocumentResponse::from)
                 .toList();
     }

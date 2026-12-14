@@ -266,6 +266,62 @@
   margin-bottom: 18px;
 }
 
+.fm-dashboard .fm-dash-execution-chart-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.fm-dashboard .fm-dash-range-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(148, 163, 184, .16);
+  border-radius: 9px;
+  background: rgba(15, 23, 42, .62);
+}
+
+.fm-dashboard .fm-dash-range-control button {
+  min-height: 27px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  color: #8f9bb5;
+  background: transparent;
+  font-size: 9px;
+  font-weight: 700;
+  transition: color .16s ease, background .16s ease;
+}
+
+.fm-dashboard .fm-dash-range-control button:hover {
+  color: #e7eaf5;
+}
+
+.fm-dashboard .fm-dash-range-control button.is-selected {
+  color: #e8e4ff;
+  background: rgba(102, 56, 245, .3);
+  box-shadow: inset 0 0 0 1px rgba(169, 154, 255, .18);
+}
+
+.fm-dashboard .fm-dash-chart-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid rgba(169, 154, 255, .27);
+  border-radius: 7px;
+  color: #c5b9ff;
+  background: rgba(102, 56, 245, .14);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.fm-dashboard .fm-dash-chart-retry:hover {
+  background: rgba(102, 56, 245, .24);
+}
+
 .fm-dashboard .fm-dash-execution-legend {
   display: flex;
   align-items: center;
@@ -442,6 +498,11 @@
   .fm-dashboard .fm-dash-execution-chart-plot,
   .fm-dashboard .fm-dash-execution-chart-state {
     height: 280px;
+  }
+
+  .fm-dashboard .fm-dash-execution-chart-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 }
 

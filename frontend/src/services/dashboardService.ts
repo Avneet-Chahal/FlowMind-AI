@@ -1,5 +1,11 @@
 import apiClient from './api';
-import type { DashboardOverview, WorkflowActivity, ExecutionDataPoint, ActivityEvent } from '@/types/dashboard';
+import type {
+  DashboardOverview,
+  WorkflowActivity,
+  ExecutionDataPoint,
+  ActivityEvent,
+  ExecutionAnalyticsRange,
+} from '@/types/dashboard';
 import type { AnalyticsRange, AnalyticsSummary } from '@/types/analytics';
 import type { WorkflowIncident } from '@/types/monitoring';
 
@@ -20,8 +26,12 @@ export async function fetchRecentWorkflows(): Promise<WorkflowActivity[]> {
   return res.data.data;
 }
 
-export async function fetchExecutionAnalytics(): Promise<ExecutionDataPoint[]> {
-  const res = await apiClient.get<ApiEnvelope<ExecutionDataPoint[]>>('/dashboard/analytics');
+export async function fetchExecutionAnalytics(
+  range: ExecutionAnalyticsRange = '30d',
+): Promise<ExecutionDataPoint[]> {
+  const res = await apiClient.get<ApiEnvelope<ExecutionDataPoint[]>>('/dashboard/analytics', {
+    params: { range },
+  });
   return res.data.data;
 }
 

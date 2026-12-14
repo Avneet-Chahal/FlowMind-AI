@@ -128,14 +128,34 @@ class FlowmindBackendApplicationTests {
 		List<KnowledgeBase> bases =
 				knowledgeBaseRepository.saveAllAndFlush(List.of(firstBase, secondBase));
 
+		KnowledgeDocument firstHrCopy = document(bases.get(0), "hr-primary");
+		firstHrCopy.setFilename("HR_Leave_Policy.txt");
+		KnowledgeDocument secondHrCopy = document(bases.get(1), "hr-secondary");
+		secondHrCopy.setFilename("hr_leave_policy.TXT");
+		KnowledgeDocument firstItCopy = document(bases.get(0), "it-primary");
+		firstItCopy.setFilename("IT_Operations_Security_Policy.txt");
+		KnowledgeDocument secondItCopy = document(bases.get(1), "it-secondary");
+		secondItCopy.setFilename("it_operations_security_policy.TXT");
+		KnowledgeDocument failedDocument = document(bases.get(0), "failed-document");
+		failedDocument.setFilename("Failed_Document.txt");
+		failedDocument.setStatus(KnowledgeDocument.Status.ERROR);
+		KnowledgeDocument indexingDocument = document(bases.get(1), "indexing-document");
+		indexingDocument.setFilename("Indexing_Document.txt");
+		indexingDocument.setStatus(KnowledgeDocument.Status.INDEXING);
+		KnowledgeDocument indexedWithoutChunks = document(bases.get(1), "indexed-without-chunks");
+		indexedWithoutChunks.setFilename("Indexed_Without_Chunks.txt");
+		indexedWithoutChunks.setChunks(0);
 		knowledgeDocumentRepository.saveAllAndFlush(List.of(
-				document(bases.get(0), "document-1"),
-				document(bases.get(0), "document-2"),
-				document(bases.get(1), "document-1"),
-				document(bases.get(1), "document-2")
+				firstHrCopy,
+				secondHrCopy,
+				firstItCopy,
+				secondItCopy,
+				failedDocument,
+				indexingDocument,
+				indexedWithoutChunks
 		));
 
-		assertEquals(2, knowledgeDocumentRepository
+		assertEquals(3, knowledgeDocumentRepository
 				.countDistinctLogicalDocumentsByUserId(user.getId()));
 	}
 

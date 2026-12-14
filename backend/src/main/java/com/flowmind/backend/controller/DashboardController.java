@@ -40,9 +40,11 @@ public class DashboardController {
 
     @GetMapping("/analytics")
     public ApiResponse<List<DashboardDtos.ExecutionDataPointDto>> analytics(
+            @RequestParam(name = "range", defaultValue = "30d") String range,
             @AuthenticationPrincipal User user
     ) {
-        return ApiResponse.success(dashboardService.getExecutionAnalytics(user.getId()));
+        return ApiResponse.success(
+                dashboardService.getExecutionAnalytics(user.getId(), range));
     }
 
     @GetMapping("/analytics/summary")

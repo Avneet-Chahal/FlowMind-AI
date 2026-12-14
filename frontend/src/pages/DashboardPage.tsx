@@ -6,14 +6,23 @@ import WorkflowActivityTable from '@/components/dashboard/WorkflowActivity';
 import ExecutionChart from '@/components/dashboard/ExecutionChart';
 import ActivityTimeline from '@/components/dashboard/ActivityTimeline';
 import { fetchDashboardOverview, fetchRecentWorkflows, fetchExecutionAnalytics, fetchRecentActivity } from '@/services/dashboardService';
-import type { DashboardOverview, WorkflowActivity, ExecutionDataPoint, ActivityEvent } from '@/types/dashboard';
+import type {
+  DashboardOverview,
+  WorkflowActivity,
+  ExecutionDataPoint,
+  ActivityEvent,
+  ExecutionAnalyticsRange,
+} from '@/types/dashboard';
 import '@/styles/dashboard.css';
 
 export default function DashboardPage() {
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [workflows, setWorkflows] = useState<WorkflowActivity[]>([]);
   const [executions, setExecutions] = useState<ExecutionDataPoint[]>([]);
+  const [executionRange, setExecutionRange] = useState<ExecutionAnalyticsRange>('30d');
+  const [executionLoading, setExecutionLoading] = useState(true);
   const [executionError, setExecutionError] = useState<string | null>(null);
+  const [executionRetry, setExecutionRetry] = useState(0);
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -26,19 +35,12 @@ export default function DashboardPage() {
         const results = await Promise.allSettled([
           fetchDashboardOverview(),
           fetchRecentWorkflows(),
-          fetchExecutionAnalytics(),
           fetchRecentActivity(),
         ]);
 
         if (results[0].status === 'fulfilled') setOverview(results[0].value);
         if (results[1].status === 'fulfilled') setWorkflows(results[1].value);
-        if (results[2].status === 'fulfilled') {
-          setExecutions(results[2].value);
-          setExecutionError(null);
-        } else {
-          setExecutionError('Unable to load workflow execution data. Refresh the dashboard to try again.');
-        }
-        if (results[3].status === 'fulfilled') setActivity(results[3].value);
+        if (results[2].status === 'fulfilled') setActivity(results[2].value);
       } finally {
         setLoading(false);
       }
@@ -49,10 +51,35 @@ export default function DashboardPage() {
   useEffect(() => {
     let active = true;
 
+    fetchExecutionAnalytics(executionRange)
+      .then((latestExecutions) => {
+        if (active) {
+          setExecutions(latestExecutions);
+          setExecutionError(null);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setExecutions([]);
+          setExecutionError('Unable to load workflow execution data for this period. Please retry.');
+        }
+      })
+      .finally(() => {
+        if (active) setExecutionLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [executionRange, executionRetry]);
+
+  useEffect(() => {
+    let active = true;
+
     async function refreshExecutions() {
       if (document.visibilityState === 'hidden') return;
       try {
-        const latestExecutions = await fetchExecutionAnalytics();
+        const latestExecutions = await fetchExecutionAnalytics(executionRange);
         if (active) {
           setExecutions(latestExecutions);
           setExecutionError(null);
@@ -74,7 +101,22 @@ export default function DashboardPage() {
       window.removeEventListener('focus', refreshExecutions);
       document.removeEventListener('visibilitychange', refreshExecutions);
     };
-  }, []);
+  }, [executionRange]);
+
+  function handleExecutionRangeChange(range: ExecutionAnalyticsRange) {
+    if (range === executionRange) return;
+    setExecutions([]);
+    setExecutionError(null);
+    setExecutionLoading(true);
+    setExecutionRange(range);
+  }
+
+  function retryExecutionAnalytics() {
+    setExecutions([]);
+    setExecutionError(null);
+    setExecutionLoading(true);
+    setExecutionRetry((retry) => retry + 1);
+  }
 
   return (
     <div className="fm-dashboard mx-auto w-full max-w-[1560px] space-y-6 p-4 sm:space-y-7 sm:p-6 xl:p-8">
@@ -87,7 +129,14 @@ export default function DashboardPage() {
       </div>
 
       <div className="fm-dashboard-grid fm-dashboard-data-grid">
-        <ExecutionChart data={executions} isLoading={loading} error={executionError} />
+        <ExecutionChart
+          data={executions}
+          isLoading={executionLoading}
+          error={executionError}
+          range={executionRange}
+          onRangeChange={handleExecutionRangeChange}
+          onRetry={retryExecutionAnalytics}
+        />
         <WorkflowActivityTable data={workflows} isLoading={loading} />
       </div>
     </div>

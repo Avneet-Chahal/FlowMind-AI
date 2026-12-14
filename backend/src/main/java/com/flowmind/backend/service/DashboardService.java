@@ -85,13 +85,36 @@ public class DashboardService {
     }
 
     public List<DashboardDtos.ExecutionDataPointDto> getExecutionAnalytics(UUID userId) {
-        LocalDateTime from = LocalDate.now().minusDays(6).atStartOfDay();
+        return getExecutionAnalytics(userId, "30d");
+    }
+
+    public List<DashboardDtos.ExecutionDataPointDto> getExecutionAnalytics(
+            UUID userId,
+            String range
+    ) {
+        int days = switch (range == null ? "" : range) {
+            case "7d" -> 7;
+            case "30d" -> 30;
+            case "90d" -> 90;
+            default -> throw new BadRequestException(
+                    "Unsupported execution analytics range. Use 7d, 30d, or 90d"
+            );
+        };
+        LocalDate today = LocalDate.now();
+        LocalDate firstDay = today.minusDays(days - 1L);
+        LocalDate dayAfterToday = today.plusDays(1);
+        LocalDateTime from = firstDay.atStartOfDay();
+        LocalDateTime before = dayAfterToday.atStartOfDay();
         Map<LocalDate, int[]> byDate = new LinkedHashMap<>();
-        for (int offset = 6; offset >= 0; offset--) {
-            byDate.put(LocalDate.now().minusDays(offset), new int[]{0, 0});
+        for (int offset = days - 1; offset >= 0; offset--) {
+            byDate.put(today.minusDays(offset), new int[]{0, 0});
         }
         for (WorkflowExecution execution : executionRepository
-                .findByUserIdAndStartedAtGreaterThanEqualOrderByStartedAtAsc(userId, from)) {
+                .findByUserIdAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtAsc(
+                        userId,
+                        from,
+                        before
+                )) {
             LocalDate date = execution.getStartedAt().toLocalDate();
             int[] counts = byDate.get(date);
             if (counts == null) continue;
