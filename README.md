@@ -341,6 +341,7 @@ Computer Science and Engineering – AI & Future Technologies
 
 Chitkara University
 
+Live Deploy : https://flow-mind-ai-omega.vercel.app/
 ---
 
 ## License
